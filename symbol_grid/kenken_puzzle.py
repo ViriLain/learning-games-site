@@ -84,9 +84,7 @@ def _find_valid_row(
     return None
 
 
-def partition_into_cages(
-    size: int, max_cage_size: int
-) -> list[list[tuple[int, int]]]:
+def partition_into_cages(size: int, max_cage_size: int) -> list[list[tuple[int, int]]]:
     """Partition an NxN grid into connected cages of random sizes."""
     cells = [(r, c) for r in range(size) for c in range(size)]
     random.shuffle(cells)
@@ -108,11 +106,7 @@ def partition_into_cages(
             for r, c in cage:
                 for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
                     nb = (r + dr, c + dc)
-                    if (
-                        0 <= nb[0] < size
-                        and 0 <= nb[1] < size
-                        and nb not in assigned
-                    ):
+                    if 0 <= nb[0] < size and 0 <= nb[1] < size and nb not in assigned:
                         neighbors.add(nb)
             if not neighbors:
                 break

@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-
 # --- Symbols & Colors ---
 
 SYMBOLS = ["★", "♦", "♠", "♣", "♥", "▲", "●", "■", "◆", "✦", "⊕", "⊗"]
@@ -22,6 +21,7 @@ SYMBOL_CSS_COLORS = [
 
 
 # --- Difficulty ---
+
 
 @dataclass(frozen=True)
 class DifficultyPreset:

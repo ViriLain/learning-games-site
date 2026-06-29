@@ -1,9 +1,6 @@
-import numpy as np
 import pytest
 
 from symbol_grid.puzzle import (
-    Puzzle,
-    PuzzleGenerationError,
     _build_coefficient_matrix,
     _has_full_rank,
     generate_puzzle,
@@ -45,17 +42,19 @@ class TestGeneratePuzzle:
     @pytest.mark.parametrize(
         "grid_size,num_symbols,vmin,vmax,hint_frac,distinct",
         [
-            (3, 3, 1, 5, 1.0, True),    # Easy
-            (4, 4, 1, 10, 0.75, True),   # Medium
-            (5, 6, 1, 15, 0.6, False),   # Hard
-            (5, 7, 1, 20, 0.0, False),   # Expert (minimal hints)
-            (3, 2, 1, 5, 1.0, True),     # Minimal symbols
+            (3, 3, 1, 5, 1.0, True),  # Easy
+            (4, 4, 1, 10, 0.75, True),  # Medium
+            (5, 6, 1, 15, 0.6, False),  # Hard
+            (5, 7, 1, 20, 0.0, False),  # Expert (minimal hints)
+            (3, 2, 1, 5, 1.0, True),  # Minimal symbols
         ],
     )
     def test_generates_valid_puzzle(
         self, grid_size, num_symbols, vmin, vmax, hint_frac, distinct
     ):
-        puzzle = generate_puzzle(grid_size, num_symbols, vmin, vmax, hint_frac, distinct)
+        puzzle = generate_puzzle(
+            grid_size, num_symbols, vmin, vmax, hint_frac, distinct
+        )
 
         assert puzzle.grid_size == grid_size
         assert puzzle.num_symbols == num_symbols

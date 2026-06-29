@@ -35,7 +35,9 @@ class TestSymbolGridIndex:
 
 class TestSymbolGridGenerate:
     def test_preset_easy(self, client):
-        resp = client.post("/symbol-grid/generate", data={"preset": "Easy", "count": "1"})
+        resp = client.post(
+            "/symbol-grid/generate", data={"preset": "Easy", "count": "1"}
+        )
         assert resp.status_code == 200
         html = resp.data.decode()
         assert "Puzzle 1" in html
@@ -57,7 +59,9 @@ class TestSymbolGridGenerate:
         assert "Answer Key" not in html
 
     def test_multiple_puzzles(self, client):
-        resp = client.post("/symbol-grid/generate", data={"preset": "Easy", "count": "4"})
+        resp = client.post(
+            "/symbol-grid/generate", data={"preset": "Easy", "count": "4"}
+        )
         html = resp.data.decode()
         assert "Puzzle 1" in html
         assert "Puzzle 4" in html
@@ -125,14 +129,19 @@ class TestSymbolGridGenerate:
         assert b"Puzzle 1" in resp.data
 
     def test_grid_contains_symbols(self, client):
-        resp = client.post("/symbol-grid/generate", data={"preset": "Easy", "count": "1"})
+        resp = client.post(
+            "/symbol-grid/generate", data={"preset": "Easy", "count": "1"}
+        )
         html = resp.data.decode()
         from symbol_grid.config import SYMBOLS
+
         found = any(s in html for s in SYMBOLS[:3])
         assert found
 
     def test_hints_rendered(self, client):
-        resp = client.post("/symbol-grid/generate", data={"preset": "Easy", "count": "1"})
+        resp = client.post(
+            "/symbol-grid/generate", data={"preset": "Easy", "count": "1"}
+        )
         html = resp.data.decode()
         assert "row-hint" in html
         assert "col-hint" in html

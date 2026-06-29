@@ -1,14 +1,14 @@
 import pytest
 
+from symbol_grid.kenken_config import KENKEN_PRESET_ORDER, KENKEN_PRESETS
 from symbol_grid.kenken_puzzle import (
-    generate_latin_square,
-    partition_into_cages,
-    assign_cage_operations,
-    solve_kenken,
-    generate_kenken,
-    KenKenGenerationError,
     Cage,
     KenKenPuzzle,
+    assign_cage_operations,
+    generate_kenken,
+    generate_latin_square,
+    partition_into_cages,
+    solve_kenken,
 )
 
 
@@ -241,12 +241,15 @@ class TestSolveKenKen:
 
 
 class TestGenerateKenKen:
-    @pytest.mark.parametrize("size,max_cage,ops", [
-        (3, 2, ["+"]),                         # Easy
-        (4, 3, ["+", "-"]),                     # Medium
-        (5, 4, ["+", "-", "×"]),                # Hard
-        (6, 4, ["+", "-", "×", "÷"]),           # Expert
-    ])
+    @pytest.mark.parametrize(
+        "size,max_cage,ops",
+        [
+            (3, 2, ["+"]),  # Easy
+            (4, 3, ["+", "-"]),  # Medium
+            (5, 4, ["+", "-", "×"]),  # Hard
+            (6, 4, ["+", "-", "×", "÷"]),  # Expert
+        ],
+    )
     def test_generates_valid_puzzle(self, size, max_cage, ops):
         puzzle = generate_kenken(size, max_cage, ops)
         assert puzzle.size == size
@@ -303,9 +306,6 @@ class TestGenerateKenKen:
         puzzle = generate_kenken(4, 2, ["+"])
         for cage in puzzle.cages:
             assert cage.operation in ("+", "")  # "" for single-cell
-
-
-from symbol_grid.kenken_config import KENKEN_PRESETS, KENKEN_PRESET_ORDER
 
 
 class TestKenKenConfig:

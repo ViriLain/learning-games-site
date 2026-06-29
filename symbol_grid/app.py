@@ -1,24 +1,25 @@
 from flask import Flask, render_template, request
 
 from symbol_grid.config import (
-    PRESETS,
     PRESET_DESCRIPTIONS,
     PRESET_ORDER,
-    SYMBOLS,
+    PRESETS,
     SYMBOL_CSS_COLORS,
+    SYMBOLS,
 )
 from symbol_grid.kenken_config import (
-    KENKEN_PRESETS,
     KENKEN_PRESET_DESCRIPTIONS,
     KENKEN_PRESET_ORDER,
+    KENKEN_PRESETS,
 )
-from symbol_grid.kenken_puzzle import generate_kenken
-from symbol_grid.puzzle import Puzzle, generate_puzzle
+from symbol_grid.kenken_puzzle import KenKenGenerationError, generate_kenken
+from symbol_grid.puzzle import Puzzle, PuzzleGenerationError, generate_puzzle
 
 app = Flask(__name__)
 
 
 # --- Landing ---
+
 
 @app.route("/")
 def landing():
@@ -26,6 +27,7 @@ def landing():
 
 
 # --- Symbol Grid ---
+
 
 @app.route("/symbol-grid")
 def symbol_grid_index():
@@ -104,7 +106,7 @@ def symbol_grid_generate():
 
     try:
         puzzles = [generate_puzzle(**params) for _ in range(count)]
-    except (ValueError, Exception) as e:
+    except (ValueError, PuzzleGenerationError) as e:
         return render_template(
             "index.html",
             presets=PRESETS,
@@ -228,7 +230,7 @@ def kenken_generate():
 
     try:
         puzzles = [generate_kenken(**params) for _ in range(count)]
-    except (ValueError, Exception) as e:
+    except (ValueError, KenKenGenerationError) as e:
         return render_template(
             "kenken_index.html",
             presets=KENKEN_PRESETS,
@@ -257,8 +259,15 @@ def kenken_generate():
 
 if __name__ == "__main__":
     import argparse
+    import os
 
-    parser = argparse.ArgumentParser(description="Puzzle Worksheet server")
+    parser = argparse.ArgumentParser(description="Puzzle Worksheet dev server")
     parser.add_argument("-p", "--port", type=int, default=8080)
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        default=os.environ.get("FLASK_DEBUG") == "1",
+        help="Enable the Werkzeug debugger (never use in production)",
+    )
     args = parser.parse_args()
-    app.run(debug=True, port=args.port)
+    app.run(debug=args.debug, port=args.port)

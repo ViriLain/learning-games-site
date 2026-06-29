@@ -8,15 +8,15 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Hint:
-    axis: str   # "row" or "col"
+    axis: str  # "row" or "col"
     index: int
     total: int
 
 
 @dataclass(frozen=True)
 class Puzzle:
-    grid: list[list[int]]           # grid[row][col] = symbol index
-    symbol_values: list[int]        # symbol_index -> numeric value
+    grid: list[list[int]]  # grid[row][col] = symbol index
+    symbol_values: list[int]  # symbol_index -> numeric value
     hints: list[Hint]
     num_symbols: int
     value_min: int
@@ -61,9 +61,7 @@ def validate_params(
         raise ValueError("hint_fraction must be in [0.0, 1.0]")
 
 
-def _build_coefficient_matrix(
-    grid: list[list[int]], num_symbols: int
-) -> np.ndarray:
+def _build_coefficient_matrix(grid: list[list[int]], num_symbols: int) -> np.ndarray:
     """Build the coefficient matrix for all row and column sum equations.
 
     Each row of the matrix represents one equation (row-sum or col-sum).
@@ -76,8 +74,8 @@ def _build_coefficient_matrix(
     for r in range(grid_size):
         for c in range(grid_size):
             sym = grid[r][c]
-            matrix[r][sym] += 1                    # row equations
-            matrix[grid_size + c][sym] += 1        # col equations
+            matrix[r][sym] += 1  # row equations
+            matrix[grid_size + c][sym] += 1  # col equations
 
     return matrix
 
@@ -150,8 +148,7 @@ def _select_hints(
         selected.append(remaining.pop())
 
     return [
-        Hint(all_sums[i][0], all_sums[i][1], all_sums[i][2])
-        for i in sorted(selected)
+        Hint(all_sums[i][0], all_sums[i][1], all_sums[i][2]) for i in sorted(selected)
     ]
 
 
