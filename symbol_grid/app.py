@@ -1,16 +1,16 @@
 from flask import Flask, render_template, request
 
 from symbol_grid.config import (
-    PRESETS,
     PRESET_DESCRIPTIONS,
     PRESET_ORDER,
-    SYMBOLS,
+    PRESETS,
     SYMBOL_CSS_COLORS,
+    SYMBOLS,
 )
 from symbol_grid.kenken_config import (
-    KENKEN_PRESETS,
     KENKEN_PRESET_DESCRIPTIONS,
     KENKEN_PRESET_ORDER,
+    KENKEN_PRESETS,
 )
 from symbol_grid.kenken_puzzle import KenKenGenerationError, generate_kenken
 from symbol_grid.puzzle import (
@@ -25,12 +25,14 @@ app = Flask(__name__)
 
 # --- Landing ---
 
+
 @app.route("/")
 def landing():
     return render_template("landing.html")
 
 
 # --- Symbol Grid ---
+
 
 @app.route("/symbol-grid")
 def symbol_grid_index():

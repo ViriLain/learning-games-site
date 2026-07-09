@@ -39,9 +39,7 @@ class TestKenKenGenerate:
         assert "Answer Key" in html
 
     def test_preset_without_answers(self, client):
-        resp = client.post(
-            "/kenken/generate", data={"preset": "Easy", "count": "1"}
-        )
+        resp = client.post("/kenken/generate", data={"preset": "Easy", "count": "1"})
         html = resp.data.decode()
         assert "Answer Key" not in html
 
@@ -53,17 +51,13 @@ class TestKenKenGenerate:
         assert "count-4" in html
 
     def test_invalid_count(self, client):
-        resp = client.post(
-            "/kenken/generate", data={"preset": "Easy", "count": "3"}
-        )
+        resp = client.post("/kenken/generate", data={"preset": "Easy", "count": "3"})
         assert resp.status_code == 400
         html = resp.data.decode()
         assert "Puzzle count must be 1, 2, or 4" in html
 
     def test_invalid_preset_returns_400(self, client):
-        resp = client.post(
-            "/kenken/generate", data={"preset": "Unknown", "count": "1"}
-        )
+        resp = client.post("/kenken/generate", data={"preset": "Unknown", "count": "1"})
         assert resp.status_code == 400
 
     def test_generation_exhaustion_returns_503(self, client, monkeypatch):
@@ -71,9 +65,7 @@ class TestKenKenGenerate:
             raise KenKenGenerationError("retry budget exhausted")
 
         monkeypatch.setattr("symbol_grid.app.generate_kenken", fail)
-        resp = client.post(
-            "/kenken/generate", data={"preset": "Easy", "count": "1"}
-        )
+        resp = client.post("/kenken/generate", data={"preset": "Easy", "count": "1"})
         assert resp.status_code == 503
         assert b"retry" in resp.data.lower()
 
@@ -83,15 +75,11 @@ class TestKenKenGenerate:
 
         monkeypatch.setattr("symbol_grid.app.generate_kenken", fail)
         with pytest.raises(RuntimeError, match="programming defect"):
-            client.post(
-                "/kenken/generate", data={"preset": "Easy", "count": "1"}
-            )
+            client.post("/kenken/generate", data={"preset": "Easy", "count": "1"})
 
     @pytest.mark.parametrize("preset", KENKEN_PRESET_ORDER)
     def test_all_presets_generate(self, client, preset):
-        resp = client.post(
-            "/kenken/generate", data={"preset": preset, "count": "1"}
-        )
+        resp = client.post("/kenken/generate", data={"preset": preset, "count": "1"})
         assert resp.status_code == 200
         assert b"Puzzle 1" in resp.data
 

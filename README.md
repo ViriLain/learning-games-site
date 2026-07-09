@@ -30,10 +30,18 @@ Use `-p` to change the port:
 python3 -m symbol_grid.app -p 5000
 ```
 
-## Tests
+Debug mode is disabled by default. Enable it explicitly for local development:
 
 ```bash
-pytest
+python3 -m symbol_grid.app --debug
+```
+
+## Quality Checks
+
+```bash
+ruff check .
+ruff format --check .
+pytest -q
 ```
 
 ## How It Works
