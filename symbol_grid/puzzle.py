@@ -41,6 +41,10 @@ class PuzzleGenerationError(Exception):
     pass
 
 
+class PuzzleGenerationExhausted(PuzzleGenerationError):
+    pass
+
+
 def validate_params(
     grid_size: int,
     num_symbols: int,
@@ -233,6 +237,6 @@ def generate_puzzle(
             value_max=value_max,
         )
 
-    raise PuzzleGenerationError(
+    raise PuzzleGenerationExhausted(
         f"Failed to generate solvable puzzle after {max_retries} retries"
     )

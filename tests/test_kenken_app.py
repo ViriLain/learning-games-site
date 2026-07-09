@@ -2,6 +2,7 @@ import pytest
 
 from symbol_grid.app import app
 from symbol_grid.kenken_config import KENKEN_PRESET_ORDER
+from symbol_grid.kenken_puzzle import KenKenGenerationError
 
 
 @pytest.fixture
@@ -55,8 +56,36 @@ class TestKenKenGenerate:
         resp = client.post(
             "/kenken/generate", data={"preset": "Easy", "count": "3"}
         )
+        assert resp.status_code == 400
         html = resp.data.decode()
         assert "Puzzle count must be 1, 2, or 4" in html
+
+    def test_invalid_preset_returns_400(self, client):
+        resp = client.post(
+            "/kenken/generate", data={"preset": "Unknown", "count": "1"}
+        )
+        assert resp.status_code == 400
+
+    def test_generation_exhaustion_returns_503(self, client, monkeypatch):
+        def fail(**_kwargs):
+            raise KenKenGenerationError("retry budget exhausted")
+
+        monkeypatch.setattr("symbol_grid.app.generate_kenken", fail)
+        resp = client.post(
+            "/kenken/generate", data={"preset": "Easy", "count": "1"}
+        )
+        assert resp.status_code == 503
+        assert b"retry" in resp.data.lower()
+
+    def test_unexpected_error_propagates(self, client, monkeypatch):
+        def fail(**_kwargs):
+            raise RuntimeError("programming defect")
+
+        monkeypatch.setattr("symbol_grid.app.generate_kenken", fail)
+        with pytest.raises(RuntimeError, match="programming defect"):
+            client.post(
+                "/kenken/generate", data={"preset": "Easy", "count": "1"}
+            )
 
     @pytest.mark.parametrize("preset", KENKEN_PRESET_ORDER)
     def test_all_presets_generate(self, client, preset):

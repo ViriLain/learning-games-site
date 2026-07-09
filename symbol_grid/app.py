@@ -12,8 +12,13 @@ from symbol_grid.kenken_config import (
     KENKEN_PRESET_DESCRIPTIONS,
     KENKEN_PRESET_ORDER,
 )
-from symbol_grid.kenken_puzzle import generate_kenken
-from symbol_grid.puzzle import Puzzle, generate_puzzle
+from symbol_grid.kenken_puzzle import KenKenGenerationError, generate_kenken
+from symbol_grid.puzzle import (
+    Puzzle,
+    PuzzleGenerationExhausted,
+    generate_puzzle,
+    validate_params,
+)
 
 app = Flask(__name__)
 
@@ -40,7 +45,9 @@ def symbol_grid_index():
 def _parse_symbol_grid_params(form: dict) -> tuple[dict, str | None]:
     """Extract and validate Symbol Grid puzzle params from form data."""
     preset_name = form.get("preset")
-    if preset_name and preset_name in PRESETS:
+    if preset_name:
+        if preset_name not in PRESETS:
+            return {}, "Invalid preset"
         p = PRESETS[preset_name]
         params = dict(
             grid_size=p.grid_size,
@@ -62,6 +69,11 @@ def _parse_symbol_grid_params(form: dict) -> tuple[dict, str | None]:
             )
         except (KeyError, ValueError) as e:
             return {}, f"Invalid parameter: {e}"
+
+        try:
+            validate_params(**params)
+        except ValueError as e:
+            return {}, str(e)
 
     try:
         count = int(form.get("count", 1))
@@ -87,31 +99,45 @@ def _build_hint_lookup(puzzle: Puzzle) -> dict:
     return {"row": row_hints, "col": col_hints}
 
 
-@app.route("/symbol-grid/generate", methods=["POST"])
-def symbol_grid_generate():
-    params, error = _parse_symbol_grid_params(request.form)
-    if error:
-        return render_template(
+def _render_symbol_grid_bad_request(error: str):
+    return (
+        render_template(
             "index.html",
             presets=PRESETS,
             preset_order=PRESET_ORDER,
             preset_descriptions=PRESET_DESCRIPTIONS,
             error=error,
-        )
+        ),
+        400,
+    )
+
+
+def _render_symbol_grid_service_unavailable(error: str):
+    return (
+        render_template(
+            "index.html",
+            presets=PRESETS,
+            preset_order=PRESET_ORDER,
+            preset_descriptions=PRESET_DESCRIPTIONS,
+            error=error,
+        ),
+        503,
+    )
+
+
+@app.route("/symbol-grid/generate", methods=["POST"])
+def symbol_grid_generate():
+    params, error = _parse_symbol_grid_params(request.form)
+    if error:
+        return _render_symbol_grid_bad_request(error)
 
     count = params.pop("count")
     show_answers = params.pop("show_answers")
 
     try:
         puzzles = [generate_puzzle(**params) for _ in range(count)]
-    except (ValueError, Exception) as e:
-        return render_template(
-            "index.html",
-            presets=PRESETS,
-            preset_order=PRESET_ORDER,
-            preset_descriptions=PRESET_DESCRIPTIONS,
-            error=str(e),
-        )
+    except PuzzleGenerationExhausted as e:
+        return _render_symbol_grid_service_unavailable(str(e))
 
     puzzle_data = []
     for puzzle in puzzles:
@@ -211,31 +237,45 @@ def _build_cage_labels(puzzle) -> dict[tuple[int, int], str]:
     return labels
 
 
-@app.route("/kenken/generate", methods=["POST"])
-def kenken_generate():
-    params, error = _parse_kenken_params(request.form)
-    if error:
-        return render_template(
+def _render_kenken_bad_request(error: str):
+    return (
+        render_template(
             "kenken_index.html",
             presets=KENKEN_PRESETS,
             preset_order=KENKEN_PRESET_ORDER,
             preset_descriptions=KENKEN_PRESET_DESCRIPTIONS,
             error=error,
-        )
+        ),
+        400,
+    )
+
+
+def _render_kenken_service_unavailable(error: str):
+    return (
+        render_template(
+            "kenken_index.html",
+            presets=KENKEN_PRESETS,
+            preset_order=KENKEN_PRESET_ORDER,
+            preset_descriptions=KENKEN_PRESET_DESCRIPTIONS,
+            error=error,
+        ),
+        503,
+    )
+
+
+@app.route("/kenken/generate", methods=["POST"])
+def kenken_generate():
+    params, error = _parse_kenken_params(request.form)
+    if error:
+        return _render_kenken_bad_request(error)
 
     count = params.pop("count")
     show_answers = params.pop("show_answers")
 
     try:
         puzzles = [generate_kenken(**params) for _ in range(count)]
-    except (ValueError, Exception) as e:
-        return render_template(
-            "kenken_index.html",
-            presets=KENKEN_PRESETS,
-            preset_order=KENKEN_PRESET_ORDER,
-            preset_descriptions=KENKEN_PRESET_DESCRIPTIONS,
-            error=str(e),
-        )
+    except KenKenGenerationError as e:
+        return _render_kenken_service_unavailable(str(e))
 
     puzzle_data = []
     for puzzle in puzzles:
@@ -260,5 +300,6 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Puzzle Worksheet server")
     parser.add_argument("-p", "--port", type=int, default=8080)
+    parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
-    app.run(debug=True, port=args.port)
+    app.run(debug=args.debug, port=args.port)

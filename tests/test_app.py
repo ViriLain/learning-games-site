@@ -2,6 +2,7 @@ import pytest
 
 from symbol_grid.app import app
 from symbol_grid.config import PRESET_ORDER
+from symbol_grid.puzzle import PuzzleGenerationError, PuzzleGenerationExhausted
 
 
 @pytest.fixture
@@ -83,6 +84,7 @@ class TestSymbolGridGenerate:
         resp = client.post(
             "/symbol-grid/generate", data={"preset": "Easy", "count": "3"}
         )
+        assert resp.status_code == 400
         html = resp.data.decode()
         assert "Puzzle count must be 1, 2, or 4" in html
 
@@ -98,6 +100,7 @@ class TestSymbolGridGenerate:
                 "count": "1",
             },
         )
+        assert resp.status_code == 400
         html = resp.data.decode()
         assert "Invalid parameter" in html
 
@@ -113,8 +116,52 @@ class TestSymbolGridGenerate:
                 "count": "1",
             },
         )
+        assert resp.status_code == 400
         html = resp.data.decode()
         assert "num_symbols must be" in html
+
+    def test_invalid_preset_returns_400(self, client):
+        resp = client.post(
+            "/symbol-grid/generate",
+            data={"preset": "Unknown", "count": "1"},
+        )
+        assert resp.status_code == 400
+
+    def test_generation_exhaustion_returns_503(self, client, monkeypatch):
+        def fail(**_kwargs):
+            raise PuzzleGenerationExhausted("retry budget exhausted")
+
+        monkeypatch.setattr("symbol_grid.app.generate_puzzle", fail)
+        resp = client.post(
+            "/symbol-grid/generate",
+            data={"preset": "Easy", "count": "1"},
+        )
+        assert resp.status_code == 503
+        assert b"retry" in resp.data.lower()
+
+    def test_generation_invariant_error_propagates(self, client, monkeypatch):
+        def fail(**_kwargs):
+            raise PuzzleGenerationError("Could not find solvable hint subset")
+
+        monkeypatch.setattr("symbol_grid.app.generate_puzzle", fail)
+        with pytest.raises(
+            PuzzleGenerationError, match="Could not find solvable hint subset"
+        ):
+            client.post(
+                "/symbol-grid/generate",
+                data={"preset": "Easy", "count": "1"},
+            )
+
+    def test_unexpected_error_propagates(self, client, monkeypatch):
+        def fail(**_kwargs):
+            raise RuntimeError("programming defect")
+
+        monkeypatch.setattr("symbol_grid.app.generate_puzzle", fail)
+        with pytest.raises(RuntimeError, match="programming defect"):
+            client.post(
+                "/symbol-grid/generate",
+                data={"preset": "Easy", "count": "1"},
+            )
 
     @pytest.mark.parametrize("preset", PRESET_ORDER)
     def test_all_presets_generate(self, client, preset):
