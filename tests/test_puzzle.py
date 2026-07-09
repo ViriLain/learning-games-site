@@ -1,6 +1,18 @@
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 
+import symbol_grid.puzzle as puzzle_module
+from symbol_grid.config import (
+    GRID_SIZE_MAX,
+    GRID_SIZE_MIN,
+    MAX_SYMBOLS,
+    VALUE_MAX_MAX,
+    VALUE_MAX_MIN,
+    VALUE_MIN_MAX,
+    VALUE_MIN_MIN,
+)
 from symbol_grid.puzzle import (
     Puzzle,
     PuzzleGenerationError,
@@ -12,6 +24,46 @@ from symbol_grid.puzzle import (
 
 
 class TestValidateParams:
+    @pytest.mark.parametrize(
+        "args",
+        [
+            (
+                GRID_SIZE_MIN,
+                2,
+                VALUE_MIN_MIN,
+                VALUE_MAX_MIN,
+                1.0,
+                True,
+            ),
+            (
+                GRID_SIZE_MAX,
+                MAX_SYMBOLS,
+                VALUE_MIN_MAX,
+                VALUE_MAX_MAX,
+                1.0,
+                False,
+            ),
+        ],
+    )
+    def test_accepts_inclusive_ui_boundaries(self, args):
+        validate_params(*args)
+
+    @pytest.mark.parametrize(
+        ("args", "message"),
+        [
+            ((1, 2, 1, 5, 1.0, True), "grid_size"),
+            ((9, 2, 1, 5, 1.0, True), "grid_size"),
+            ((3, 3, 0, 5, 1.0, True), "value_min"),
+            ((3, 3, 51, 100, 1.0, True), "value_min"),
+            ((3, 2, 1, 1, 1.0, True), "value_max"),
+            ((3, 3, 1, 101, 1.0, True), "value_max"),
+            ((8, 13, 1, 20, 1.0, False), "num_symbols"),
+        ],
+    )
+    def test_rejects_ui_boundary_bypass(self, args, message):
+        with pytest.raises(ValueError, match=message):
+            validate_params(*args)
+
     def test_too_few_symbols(self):
         with pytest.raises(ValueError, match="num_symbols must be >= 2"):
             validate_params(3, 1, 1, 5, 1.0, True)
@@ -21,9 +73,9 @@ class TestValidateParams:
             validate_params(3, 7, 1, 10, 1.0, True)
 
     def test_too_many_symbols_for_grid(self):
-        # grid_size=1: 2 symbols > 1 cell, but 2 <= 2*1 equations
+        # grid_size=2: 5 symbols > 4 cells
         with pytest.raises(ValueError, match="exceeds grid cells"):
-            validate_params(1, 2, 1, 10, 1.0, True)
+            validate_params(2, 5, 1, 10, 1.0, True)
 
     def test_value_range_too_small(self):
         with pytest.raises(ValueError, match="at least 2 values"):
@@ -42,6 +94,38 @@ class TestValidateParams:
 
 
 class TestGeneratePuzzle:
+    def test_rejects_invalid_bounds_before_generation_work(self, monkeypatch):
+        value_pool_range_spy = Mock(
+            side_effect=AssertionError(
+                "value-pool construction reached before parameter validation"
+            )
+        )
+        coefficient_matrix_spy = Mock(
+            side_effect=AssertionError(
+                "matrix construction reached before parameter validation"
+            )
+        )
+
+        monkeypatch.setattr(
+            puzzle_module, "range", value_pool_range_spy, raising=False
+        )
+        monkeypatch.setattr(
+            puzzle_module, "_build_coefficient_matrix", coefficient_matrix_spy
+        )
+
+        with pytest.raises(ValueError, match="grid_size"):
+            generate_puzzle(
+                GRID_SIZE_MAX + 1,
+                2,
+                VALUE_MIN_MIN,
+                VALUE_MAX_MIN,
+                1.0,
+                True,
+            )
+
+        value_pool_range_spy.assert_not_called()
+        coefficient_matrix_spy.assert_not_called()
+
     @pytest.mark.parametrize(
         "grid_size,num_symbols,vmin,vmax,hint_frac,distinct",
         [
