@@ -37,6 +37,7 @@ async function generateWithSharedClient(
   } catch (error) {
     if (sharedClient === client) {
       sharedClient = null;
+      client.dispose();
     }
     throw error;
   }

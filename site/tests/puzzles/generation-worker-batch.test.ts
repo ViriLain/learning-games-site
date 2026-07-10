@@ -40,10 +40,14 @@ describe("shared generation Worker lifecycle", () => {
           result: { ok: true, value: [] },
         }) as GenerationWorkerResponse,
     );
+    const failedTerminate = vi.fn();
+    const recoveredTerminate = vi.fn();
+    const failedDispose = vi.fn(() => failedTerminate());
+    const recoveredDispose = vi.fn(() => recoveredTerminate());
 
     clientQueue.push(
-      { generate: failedGenerate, dispose: vi.fn() },
-      { generate: recoveredGenerate, dispose: vi.fn() },
+      { generate: failedGenerate, dispose: failedDispose },
+      { generate: recoveredGenerate, dispose: recoveredDispose },
     );
 
     const firstFailure = generateSymbolGridBatchInWorker(
@@ -75,5 +79,9 @@ describe("shared generation Worker lifecycle", () => {
     expect(createGenerationWorkerClient).toHaveBeenCalledTimes(2);
     expect(failedGenerate).toHaveBeenCalledTimes(2);
     expect(recoveredGenerate).toHaveBeenCalledTimes(2);
+    expect(failedDispose).toHaveBeenCalledTimes(1);
+    expect(failedTerminate).toHaveBeenCalledTimes(1);
+    expect(recoveredDispose).not.toHaveBeenCalled();
+    expect(recoveredTerminate).not.toHaveBeenCalled();
   });
 });
