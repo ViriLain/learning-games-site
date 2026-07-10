@@ -107,9 +107,11 @@ describe("KenKen generator flow", () => {
     await user.click(screen.getByRole("radio", { name: "2" }));
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "KenKen worksheet" }),
-    ).toBeInTheDocument();
+    const worksheetHeading = await screen.findByRole("heading", {
+      name: "KenKen worksheet",
+    });
+    expect(worksheetHeading).toHaveFocus();
+    expect(worksheetHeading).toHaveAttribute("tabindex", "-1");
     expect(generateBatch).toHaveBeenCalledOnce();
     expect(generateBatch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -296,6 +298,11 @@ describe("KenKen generator flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Adjust settings" }));
 
+    const generatorHeading = screen.getByRole("heading", {
+      name: "Make a KenKen",
+    });
+    expect(generatorHeading).toHaveFocus();
+    expect(generatorHeading).toHaveAttribute("tabindex", "-1");
     expect(screen.getByRole("radio", { name: /^Expert/ })).toBeEnabled();
     expect(screen.getByRole("radio", { name: "2" })).toBeEnabled();
     expect(
@@ -339,6 +346,9 @@ describe("KenKen generator flow", () => {
     expect(
       screen.getByRole("button", { name: "Generate worksheet" }),
     ).toBeEnabled();
+    expect(
+      screen.getByRole("heading", { name: "Make a KenKen" }),
+    ).toHaveFocus();
   });
 
   it("lets unexpected generator defects reach an error boundary unchanged", async () => {

@@ -162,8 +162,20 @@ describe("Symbol Grid worksheet", () => {
     const palette = screen.getByRole("list", {
       name: "Symbol palette for puzzle 1",
     });
-    expect(within(palette).getByText("★")).toBeInTheDocument();
-    expect(within(palette).getByText("♦")).toBeInTheDocument();
+    const starBlank = within(palette).getByRole("listitem", {
+      name: "★, value blank",
+    });
+    const diamondBlank = within(palette).getByRole("listitem", {
+      name: "♦, value blank",
+    });
+    expect(within(starBlank).getByText("★")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(diamondBlank).getByText("♦")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(screen.getByText("Values: 1–5")).toBeInTheDocument();
 
     const answers = screen.getByRole("table", {
@@ -279,6 +291,34 @@ describe("KenKen worksheet", () => {
     expect(within(answers).getAllByRole("cell", { hidden: true })[0]).toHaveTextContent(
       "1",
     );
+  });
+
+  it("keeps ordinary internal grid borders at non-text contrast", () => {
+    const globalCss = readFileSync("app/globals.css", "utf8");
+    const border = globalCss.match(
+      /\.kenken-table \.puzzle-cell\s*{[^}]*border:\s*1px solid rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/,
+    );
+
+    expect(border).not.toBeNull();
+    const [, red, green, blue, alpha] = border as RegExpMatchArray;
+    const compositeChannels = [red, green, blue].map(
+      (channel) => Number(channel) * Number(alpha) + 255 * (1 - Number(alpha)),
+    );
+    const luminance = compositeChannels
+      .map((channel) => channel / 255)
+      .map((channel) =>
+        channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4,
+      )
+      .reduce(
+        (total, channel, index) =>
+          total + channel * [0.2126, 0.7152, 0.0722][index],
+        0,
+      );
+    const contrastAgainstWhite = 1.05 / (luminance + 0.05);
+
+    expect(contrastAgainstWhite).toBeGreaterThanOrEqual(3);
   });
 });
 

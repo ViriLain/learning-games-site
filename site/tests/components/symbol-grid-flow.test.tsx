@@ -94,9 +94,11 @@ describe("Symbol Grid generator flow", () => {
     await user.click(screen.getByRole("radio", { name: "2" }));
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Symbol Grid worksheet" }),
-    ).toBeInTheDocument();
+    const worksheetHeading = await screen.findByRole("heading", {
+      name: "Symbol Grid worksheet",
+    });
+    expect(worksheetHeading).toHaveFocus();
+    expect(worksheetHeading).toHaveAttribute("tabindex", "-1");
     expect(generateBatch).toHaveBeenCalledOnce();
     expect(generateBatch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -247,6 +249,8 @@ describe("Symbol Grid generator flow", () => {
 
     const summary = screen.getByRole("alert");
     expect(summary).toHaveTextContent("Fix these settings");
+    expect(summary).toHaveFocus();
+    expect(summary).toHaveAttribute("tabindex", "-1");
     expect(summary).toContainElement(
       screen.getByRole("link", {
         name: "Grid size must be an integer from 2 to 8.",
@@ -359,6 +363,11 @@ describe("Symbol Grid generator flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Adjust settings" }));
 
+    const generatorHeading = screen.getByRole("heading", {
+      name: "Make a Symbol Grid",
+    });
+    expect(generatorHeading).toHaveFocus();
+    expect(generatorHeading).toHaveAttribute("tabindex", "-1");
     expect(screen.getByRole("radio", { name: /^Expert/ })).toBeEnabled();
     expect(screen.getByRole("radio", { name: "2" })).toBeEnabled();
     await user.click(screen.getByRole("radio", { name: /^Medium/ }));
@@ -397,6 +406,9 @@ describe("Symbol Grid generator flow", () => {
     expect(
       screen.getByRole("button", { name: "Generate worksheet" }),
     ).toBeEnabled();
+    expect(
+      screen.getByRole("heading", { name: "Make a Symbol Grid" }),
+    ).toHaveFocus();
   });
 
   it("lets unexpected defects reach an error boundary without changing identity", async () => {

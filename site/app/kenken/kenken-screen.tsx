@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import {
   KenKenForm,
@@ -41,6 +41,24 @@ export function KenKenScreen({
   const generator = useWorksheetGenerator({
     generate: generateBatch ?? generateWithWorker,
   });
+  const generatorHeadingRef = useRef<HTMLHeadingElement>(null);
+  const worksheetHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousStatusRef = useRef(generator.state.status);
+
+  useEffect(() => {
+    const previousStatus = previousStatusRef.current;
+    previousStatusRef.current = generator.state.status;
+
+    if (generator.state.status === "ready") {
+      worksheetHeadingRef.current?.focus();
+    } else if (
+      generator.state.status === "configuring" &&
+      previousStatus !== "configuring"
+    ) {
+      generatorHeadingRef.current?.focus();
+    }
+  }, [generator.state.status]);
+
   const formDisabled = generator.state.status !== "configuring";
   const announcement =
     generator.state.status === "generating"
@@ -78,7 +96,9 @@ export function KenKenScreen({
       >
         <div className="generator-heading">
           <p className="eyebrow">Cages · arithmetic · one solution</p>
-          <h1 id="kenken-title">Make a KenKen</h1>
+          <h1 id="kenken-title" ref={generatorHeadingRef} tabIndex={-1}>
+            Make a KenKen
+          </h1>
           <p>
             Pick a challenge and build a fresh batch of number puzzles right in
             your browser. No student work or puzzle settings leave this device.
@@ -144,6 +164,7 @@ export function KenKenScreen({
 
       {generator.state.status === "ready" ? (
         <KenKenWorksheet
+          headingRef={worksheetHeadingRef}
           includeAnswerKey={generator.state.settings.includeAnswerKey}
           onNewWorksheet={generator.reset}
           puzzles={generator.state.worksheets}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   KENKEN_PRESET_DESCRIPTIONS,
@@ -48,8 +48,20 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
   const [errors, setErrors] = useState<
     readonly ValidationError<KenKenFormField>[]
   >([]);
+  const validationSummaryRef = useRef<HTMLElement>(null);
+  const shouldFocusValidationSummaryRef = useRef(false);
   const presetError = findError(errors, "presetName");
   const worksheetCountError = findError(errors, "worksheetCount");
+
+  useEffect(() => {
+    if (
+      errors.length > 0 &&
+      shouldFocusValidationSummaryRef.current
+    ) {
+      shouldFocusValidationSummaryRef.current = false;
+      validationSummaryRef.current?.focus();
+    }
+  }, [errors]);
 
   const clearError = (field: KenKenFormField) => {
     setErrors((current) => current.filter((error) => error.field !== field));
@@ -60,6 +72,7 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
 
     const result = validateKenKenSelection({ presetName, worksheetCount });
     if (!result.ok) {
+      shouldFocusValidationSummaryRef.current = true;
       setErrors(result.error);
       return;
     }
@@ -84,7 +97,9 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
         <section
           aria-live="assertive"
           className="validation-summary"
+          ref={validationSummaryRef}
           role="alert"
+          tabIndex={-1}
         >
           <h2>Fix these settings</h2>
           <ul>

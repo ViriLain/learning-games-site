@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   SYMBOL_GRID_PRESET_NAMES,
@@ -91,8 +91,20 @@ export function SymbolGridForm({
   const [errors, setErrors] = useState<
     readonly ValidationError<SymbolGridFormField>[]
   >([]);
+  const validationSummaryRef = useRef<HTMLElement>(null);
+  const shouldFocusValidationSummaryRef = useRef(false);
   const distinctValuesError = findError(errors, "distinctValues");
   const worksheetCountError = findError(errors, "worksheetCount");
+
+  useEffect(() => {
+    if (
+      errors.length > 0 &&
+      shouldFocusValidationSummaryRef.current
+    ) {
+      shouldFocusValidationSummaryRef.current = false;
+      validationSummaryRef.current?.focus();
+    }
+  }, [errors]);
 
   const clearError = (field: SymbolGridFormField) => {
     setErrors((current) => current.filter((error) => error.field !== field));
@@ -121,6 +133,7 @@ export function SymbolGridForm({
     });
 
     if (!result.ok) {
+      shouldFocusValidationSummaryRef.current = true;
       setErrors(result.error);
       return;
     }
@@ -148,7 +161,9 @@ export function SymbolGridForm({
         <section
           aria-live="assertive"
           className="validation-summary"
+          ref={validationSummaryRef}
           role="alert"
+          tabIndex={-1}
         >
           <h2>Fix these settings</h2>
           <ul>

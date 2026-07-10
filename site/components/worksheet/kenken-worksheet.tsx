@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 import { useState } from "react";
 
 import {
@@ -14,12 +14,14 @@ import { AnswerKey } from "./answer-key";
 import { WorksheetControls } from "./worksheet-controls";
 
 interface KenKenWorksheetProps {
+  readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly includeAnswerKey: boolean;
   readonly onNewWorksheet: () => void;
   readonly puzzles: readonly KenKenPuzzle[];
 }
 
 export function KenKenWorksheet({
+  headingRef,
   includeAnswerKey,
   onNewWorksheet,
   puzzles,
@@ -62,7 +64,9 @@ export function KenKenWorksheet({
     >
       <header className="worksheet-heading">
         <p className="eyebrow">Ready for pencils</p>
-        <h1 id="kenken-worksheet-title">KenKen worksheet</h1>
+        <h1 id="kenken-worksheet-title" ref={headingRef} tabIndex={-1}>
+          KenKen worksheet
+        </h1>
         <p>
           {puzzles.length} {puzzles.length === 1 ? "puzzle" : "puzzles"} ready
           to print.

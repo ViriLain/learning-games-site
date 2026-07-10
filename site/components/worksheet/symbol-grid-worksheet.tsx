@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, Ref } from "react";
 import { useState } from "react";
 
 import {
@@ -14,12 +14,14 @@ import { AnswerKey } from "./answer-key";
 import { WorksheetControls } from "./worksheet-controls";
 
 interface SymbolGridWorksheetProps {
+  readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly includeAnswerKey: boolean;
   readonly onNewWorksheet: () => void;
   readonly puzzles: readonly SymbolGridPuzzle[];
 }
 
 export function SymbolGridWorksheet({
+  headingRef,
   includeAnswerKey,
   onNewWorksheet,
   puzzles,
@@ -62,7 +64,13 @@ export function SymbolGridWorksheet({
     >
       <header className="worksheet-heading">
         <p className="eyebrow">Ready for pencils</p>
-        <h1 id="symbol-grid-worksheet-title">Symbol Grid worksheet</h1>
+        <h1
+          id="symbol-grid-worksheet-title"
+          ref={headingRef}
+          tabIndex={-1}
+        >
+          Symbol Grid worksheet
+        </h1>
         <p>
           {puzzles.length} {puzzles.length === 1 ? "puzzle" : "puzzles"} ready
           to print.
@@ -173,8 +181,12 @@ export function SymbolGridWorksheet({
                           aria-label={`Symbol palette for puzzle ${currentPuzzleNumber}`}
                         >
                           {presentation.symbols.map((symbol) => (
-                            <li key={symbol.symbolIndex}>
+                            <li
+                              aria-label={`${symbol.symbol}, value blank`}
+                              key={symbol.symbolIndex}
+                            >
                               <span
+                                aria-hidden="true"
                                 className="symbol-mark"
                                 style={{ color: symbol.color }}
                               >

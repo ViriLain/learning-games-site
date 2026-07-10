@@ -1081,7 +1081,7 @@ select {
 
 .kenken-table .puzzle-cell {
   position: relative;
-  border: 1px solid rgb(34 33 31 / 0.42);
+  border: 1px solid rgb(34 33 31 / 0.5);
 }
 
 .kenken-table .cage-top {
