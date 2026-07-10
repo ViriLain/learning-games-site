@@ -6,8 +6,9 @@ import {
   KENKEN_PRESETS,
 } from "../../lib/puzzles/kenken/config";
 import { generateKenKen } from "../../lib/puzzles/kenken/generate";
-import { solveKenKen } from "../../lib/puzzles/kenken/solver";
+import * as kenKenSolver from "../../lib/puzzles/kenken/solver";
 import type {
+  KenKenArithmeticOperation,
   KenKenCell,
   KenKenGenerationSettings,
   KenKenPuzzle,
@@ -95,7 +96,7 @@ function expectValidGeneratedPuzzle(
     }
   }
 
-  expect(solveKenKen(puzzle, 2)).toEqual([puzzle.solution]);
+  expect(kenKenSolver.solveKenKen(puzzle, 2)).toEqual([puzzle.solution]);
 }
 
 function deepFreeze<T>(value: T): T {
@@ -163,6 +164,27 @@ describe("generateKenKen", () => {
     { ...KENKEN_PRESETS.Medium, allowedOperations: ["-", "+"] as const },
     { ...KENKEN_PRESETS.Expert, allowedOperations: ["+"] as const },
   ])("rejects unsupported internal settings %#", (settings) => {
+    const unusedRandom: RandomSource = {
+      next: () => {
+        throw new Error("random source should not be used");
+      },
+      int: () => {
+        throw new Error("random source should not be used");
+      },
+      shuffle: () => {
+        throw new Error("random source should not be used");
+      },
+    };
+
+    expect(() => generateKenKen(settings, unusedRandom, 0)).toThrow(RangeError);
+  });
+
+  it("rejects sparse allowed operations before consuming randomness", () => {
+    const sparseOperations = Array<KenKenArithmeticOperation>(1);
+    const settings: KenKenGenerationSettings = {
+      ...KENKEN_PRESETS.Easy,
+      allowedOperations: sparseOperations,
+    };
     const unusedRandom: RandomSource = {
       next: () => {
         throw new Error("random source should not be used");
@@ -277,25 +299,28 @@ describe("generateKenKen", () => {
     if (!result.ok) {
       throw new Error(result.error.message);
     }
-    expect(solveKenKen(result.value, 2)).toHaveLength(1);
+    expect(kenKenSolver.solveKenKen(result.value, 2)).toHaveLength(1);
   });
 
-  it("does not swallow non-budget generation failures", () => {
-    const expected = new TypeError("broken random source");
-    const brokenRandom: RandomSource = {
-      next: () => {
-        throw expected;
-      },
-      int: () => {
-        throw expected;
-      },
-      shuffle: () => {
-        throw expected;
-      },
-    };
+  it("preserves non-budget errors thrown by the solver", () => {
+    const expected = new TypeError("solver defect");
+    vi.spyOn(kenKenSolver, "solveKenKen").mockImplementationOnce(() => {
+      throw expected;
+    });
 
-    expect(() => generateKenKen(KENKEN_PRESETS.Easy, brokenRandom, 1)).toThrow(
-      expected,
+    let thrown: unknown;
+    try {
+      generateKenKen(KENKEN_PRESETS.Easy, createSeededRandom(17), 1);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBe(expected);
+    expect(kenKenSolver.solveKenKen).toHaveBeenCalledOnce();
+    expect(kenKenSolver.solveKenKen).toHaveBeenCalledWith(
+      expect.objectContaining({ size: KENKEN_PRESETS.Easy.size }),
+      2,
+      250_000,
     );
   });
 });

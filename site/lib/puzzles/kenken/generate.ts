@@ -31,10 +31,17 @@ function hasSameOperations(
   left: readonly string[],
   right: readonly string[],
 ) {
-  return (
-    left.length === right.length &&
-    left.every((operation, index) => operation === right[index])
-  );
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    if (!(index in left) || left[index] !== right[index]) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function validateSupportedSettings(settings: KenKenGenerationSettings) {
