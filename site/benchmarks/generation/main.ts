@@ -12,6 +12,7 @@ import {
   createGenerationWorkerClient,
   type GenerationWorkerClient,
 } from "../../lib/puzzles/worker/client";
+import { summarizeBenchmarkChecks } from "./status";
 
 const SAMPLES_PER_WORKLOAD = 100;
 const COUNT_ONE_P95_THRESHOLD_MS = 75;
@@ -265,18 +266,13 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
     await yieldToBrowser();
   }
 
-  const computeBudgetPassed = workloadResults.every(
-    (result) => result.status === "pass",
-  );
-  const generationPassed = workloadResults.every(
-    (result) => result.checks.generation,
-  );
-  const approved = generationPassed;
+  const { computeBudgetPassed, generationPassed, benchmarkPassed } =
+    summarizeBenchmarkChecks(workloadResults.map((result) => result.checks));
   const summary = {
-    status: approved ? "pass" : "fail",
+    status: benchmarkPassed ? "pass" : "fail",
     computeBudgetStatus: computeBudgetPassed ? "pass" : "fail",
-    approval: {
-      approved,
+    releasePolicyApproval: {
+      approved: generationPassed,
       policy:
         "Main-thread compute budget must pass or the typed Worker path must be active.",
       reason: computeBudgetPassed
@@ -316,7 +312,7 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
     workloads: workloadResults,
   };
 
-  renderJson(approved ? "pass" : "fail", summary);
+  renderJson(benchmarkPassed ? "pass" : "fail", summary);
 }
 
 const workerClient = createGenerationWorkerClient();

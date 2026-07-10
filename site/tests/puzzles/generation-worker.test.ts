@@ -143,4 +143,22 @@ describe("puzzle generation Worker boundary", () => {
     client.dispose();
     await expect(afterFailure).rejects.toThrow("generation worker crashed");
   });
+
+  it("closes cleanly when posting a request throws synchronously", async () => {
+    const worker = new ManualWorker();
+    vi.spyOn(worker, "postMessage").mockImplementation(() => {
+      throw new Error("request could not be cloned");
+    });
+    const client = createGenerationWorkerClient(() => worker);
+
+    await expect(client.generate(EASY_SYMBOL_GRID_REQUEST)).rejects.toThrow(
+      "request could not be cloned",
+    );
+    await expect(client.generate(EASY_SYMBOL_GRID_REQUEST)).rejects.toThrow(
+      "request could not be cloned",
+    );
+
+    expect(worker.postMessage).toHaveBeenCalledTimes(1);
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
 });

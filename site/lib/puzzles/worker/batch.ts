@@ -15,6 +15,10 @@ import {
   createGenerationWorkerClient,
   type GenerationWorkerClient,
 } from "./client";
+import type {
+  GenerationWorkerRequestInput,
+  GenerationWorkerResponse,
+} from "./protocol";
 
 let sharedClient: GenerationWorkerClient | null = null;
 
@@ -23,13 +27,28 @@ function getSharedClient() {
   return sharedClient;
 }
 
+async function generateWithSharedClient(
+  input: GenerationWorkerRequestInput,
+): Promise<GenerationWorkerResponse> {
+  const client = getSharedClient();
+
+  try {
+    return await client.generate(input);
+  } catch (error) {
+    if (sharedClient === client) {
+      sharedClient = null;
+    }
+    throw error;
+  }
+}
+
 export async function generateSymbolGridBatchInWorker(
   settings: SymbolGridGenerationSettings,
   count: WorksheetCount,
 ): Promise<
   Result<readonly SymbolGridPuzzle[], SymbolGridGenerationFailure>
 > {
-  const response = await getSharedClient().generate({
+  const response = await generateWithSharedClient({
     puzzleType: "symbol-grid",
     settings,
     count,
@@ -49,7 +68,7 @@ export async function generateKenKenBatchInWorker(
   settings: KenKenGenerationSettings,
   count: WorksheetCount,
 ): Promise<Result<readonly KenKenPuzzle[], KenKenGenerationFailure>> {
-  const response = await getSharedClient().generate({
+  const response = await generateWithSharedClient({
     puzzleType: "kenken",
     settings,
     count,

@@ -96,11 +96,19 @@ export function createGenerationWorkerClient(
 
       return new Promise<GenerationWorkerResponse>((resolve, reject) => {
         pending.set(id, { puzzleType: input.puzzleType, resolve, reject });
-        worker.postMessage({
-          id,
-          type: "generate",
-          ...input,
-        } as GenerationWorkerRequest);
+        try {
+          worker.postMessage({
+            id,
+            type: "generate",
+            ...input,
+          } as GenerationWorkerRequest);
+        } catch (error) {
+          close(
+            error instanceof Error
+              ? error
+              : new Error("Puzzle generation Worker request failed."),
+          );
+        }
       });
     },
 
