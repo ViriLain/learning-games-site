@@ -38,5 +38,8 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: npm run test:unit
+      - run: npm run typecheck
       - run: npm run lint
+      - run: npm run build
+      - run: npm run test:rendered

@@ -6,13 +6,13 @@ const developmentPreviewMeta =
   /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
 const templateRoot = new URL("../", import.meta.url);
 
-async function render() {
+async function render(pathname = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
-    new Request("http://localhost/", {
+    new Request(new URL(pathname, "http://localhost/"), {
       headers: { accept: "text/html" },
     }),
     {
@@ -38,14 +38,60 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
     html,
     /<title>Puzzle Worksheets \| Printable Math Puzzles<\/title>/i,
   );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Teachers can generate fresh printable worksheets for Symbol Grid and KenKen math puzzles\.["'])[^>]*>/i,
+  );
   assert.match(html, /Printable math puzzles/);
   assert.match(html, /Teachers, tutors, and grown-ups/);
   assert.match(html, /href="\/symbol-grid"/);
   assert.match(html, /href="\/kenken"/);
   assert.doesNotMatch(
     html,
-    /Your site is taking shape|Codex is building|react-loading-skeleton/i,
+    /Your site is taking shape|Codex is building|react-loading-skeleton|Starter Project|site-creator-vinext-starter/i,
   );
+});
+
+test("server-renders the Symbol Grid generator route", async () => {
+  const response = await render("/symbol-grid");
+  assert.equal(response.status, 200);
+
+  const html = await response.text();
+  assert.match(
+    html,
+    /<title>Symbol Grid Worksheet Generator \| Puzzle Worksheets<\/title>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate fresh Symbol Grid puzzles for printable classroom worksheets and answer keys\.["'])[^>]*>/i,
+  );
+  assert.match(html, /<form\b[^>]*class="generator-form"/i);
+  assert.match(html, /name="difficulty"/i);
+  assert.match(html, />Custom</i);
+  assert.match(html, />Generate worksheet</i);
+});
+
+test("server-renders the KenKen generator route", async () => {
+  const response = await render("/kenken");
+  assert.equal(response.status, 200);
+
+  const html = await response.text();
+  assert.match(
+    html,
+    /<title>KenKen Worksheet Generator \| Puzzle Worksheets<\/title>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate fresh KenKen puzzles for printable classroom worksheets and answer keys\.["'])[^>]*>/i,
+  );
+  assert.match(html, /<form\b[^>]*class="generator-form"/i);
+  assert.match(html, /name="presetName"/i);
+  assert.match(html, />Generate worksheet</i);
+});
+
+test("returns 404 for an unknown route", async () => {
+  const response = await render("/not-a-puzzle-route");
+  assert.equal(response.status, 404);
 });
 
 test("removes disposable starter surfaces and dependencies", async () => {
