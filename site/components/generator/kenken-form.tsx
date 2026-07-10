@@ -112,6 +112,7 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
           {KENKEN_PRESET_NAMES.map((name) => (
             <label className="choice-card" key={name}>
               <input
+                aria-describedby={`kenken-preset-${name.toLowerCase()}-description`}
                 aria-label={name}
                 checked={presetName === name}
                 name="presetName"
@@ -124,7 +125,9 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
               />
               <span>
                 <strong>{name}</strong>
-                <small>{KENKEN_PRESET_DESCRIPTIONS[name]}</small>
+                <small id={`kenken-preset-${name.toLowerCase()}-description`}>
+                  {KENKEN_PRESET_DESCRIPTIONS[name]}
+                </small>
               </span>
             </label>
           ))}
@@ -174,6 +177,7 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
 
         <label className="check-field check-field--answer">
           <input
+            aria-describedby="kenken-answer-key-description"
             aria-label="Include answer key"
             checked={includeAnswerKey}
             disabled={disabled}
@@ -182,7 +186,9 @@ export function KenKenForm({ disabled = false, onGenerate }: KenKenFormProps) {
           />
           <span>
             <strong>Include answer key</strong>
-            <small>Add solutions after the puzzles.</small>
+            <small id="kenken-answer-key-description">
+              Add solutions after the puzzles.
+            </small>
           </span>
         </label>
       </div>

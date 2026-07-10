@@ -57,9 +57,29 @@ export function KenKenScreen({
   );
   const generator = useWorksheetGenerator({ generate: generateBatch });
   const formDisabled = generator.state.status !== "configuring";
+  const announcement =
+    generator.state.status === "generating"
+      ? "Generating puzzle batch."
+      : generator.state.status === "ready"
+        ? `Puzzle batch generated. ${generator.state.worksheets.length} ${
+            generator.state.worksheets.length === 1 ? "puzzle" : "puzzles"
+          } generated. ${
+            generator.state.settings.includeAnswerKey
+              ? "Answer-key preference saved."
+              : "No answer key requested."
+          }`
+        : "";
 
   return (
     <section className="generator-screen" aria-labelledby="kenken-title">
+      <p
+        aria-atomic="true"
+        aria-live="polite"
+        className="sr-only"
+        role="status"
+      >
+        {announcement}
+      </p>
       <div className="generator-heading">
         <p className="eyebrow">Cages · arithmetic · one solution</p>
         <h1 id="kenken-title">Make a KenKen</h1>
@@ -90,7 +110,7 @@ export function KenKenScreen({
           ) : null}
 
           {generator.state.status === "generating" ? (
-            <section className="status-card status-card--working" role="status">
+            <section className="status-card status-card--working">
               <div className="pencil-loader" aria-hidden="true">
                 ✎
               </div>
@@ -124,7 +144,7 @@ export function KenKenScreen({
           ) : null}
 
           {generator.state.status === "ready" ? (
-            <section className="status-card status-card--ready" aria-live="polite">
+            <section className="status-card status-card--ready">
               <p className="status-card__check" aria-hidden="true">
                 ✓
               </p>

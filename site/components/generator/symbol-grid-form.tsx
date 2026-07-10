@@ -169,6 +169,7 @@ export function SymbolGridForm({
           {SYMBOL_GRID_PRESET_NAMES.map((name) => (
             <label className="choice-card" key={name}>
               <input
+                aria-describedby={`symbol-grid-preset-${name.toLowerCase()}-description`}
                 aria-label={name}
                 checked={difficulty === name}
                 name="difficulty"
@@ -181,12 +182,17 @@ export function SymbolGridForm({
               />
               <span>
                 <strong>{name}</strong>
-                <small>{PRESET_DESCRIPTIONS[name]}</small>
+                <small
+                  id={`symbol-grid-preset-${name.toLowerCase()}-description`}
+                >
+                  {PRESET_DESCRIPTIONS[name]}
+                </small>
               </span>
             </label>
           ))}
           <label className="choice-card choice-card--custom">
             <input
+              aria-describedby="symbol-grid-preset-custom-description"
               aria-label="Custom"
               checked={difficulty === "Custom"}
               name="difficulty"
@@ -199,7 +205,9 @@ export function SymbolGridForm({
             />
             <span>
               <strong>Custom</strong>
-              <small>Choose every puzzle setting</small>
+              <small id="symbol-grid-preset-custom-description">
+                Choose every puzzle setting
+              </small>
             </span>
           </label>
         </div>
@@ -315,6 +323,7 @@ export function SymbolGridForm({
 
         <label className="check-field check-field--answer">
           <input
+            aria-describedby="symbol-grid-answer-key-description"
             aria-label="Include answer key"
             checked={includeAnswerKey}
             disabled={disabled}
@@ -323,7 +332,9 @@ export function SymbolGridForm({
           />
           <span>
             <strong>Include answer key</strong>
-            <small>Add solutions after the puzzles.</small>
+            <small id="symbol-grid-answer-key-description">
+              Add solutions after the puzzles.
+            </small>
           </span>
         </label>
       </div>

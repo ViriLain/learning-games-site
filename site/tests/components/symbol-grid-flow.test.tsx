@@ -104,9 +104,19 @@ describe("Symbol Grid generator flow", () => {
 
     const difficulty = screen.getByRole("group", { name: "Difficulty" });
     for (const name of ["Easy", "Medium", "Hard", "Expert", "Custom"]) {
-      expect(difficulty).toContainElement(
-        screen.getByRole("radio", { name: new RegExp(`^${name}`) }),
+      const radio = screen.getByRole("radio", {
+        name: new RegExp(`^${name}`),
+      });
+      expect(difficulty).toContainElement(radio);
+      expect(radio).toHaveAttribute(
+        "aria-describedby",
+        `symbol-grid-preset-${name.toLowerCase()}-description`,
       );
+      expect(
+        document.getElementById(
+          `symbol-grid-preset-${name.toLowerCase()}-description`,
+        ),
+      ).not.toBeNull();
     }
 
     const puzzleCount = screen.getByRole("group", {
@@ -119,9 +129,17 @@ describe("Symbol Grid generator flow", () => {
       );
     }
 
+    const answerKey = screen.getByRole("checkbox", {
+      name: "Include answer key",
+    });
+    expect(answerKey).toBeChecked();
+    expect(answerKey).toHaveAttribute(
+      "aria-describedby",
+      "symbol-grid-answer-key-description",
+    );
     expect(
-      screen.getByRole("checkbox", { name: "Include answer key" }),
-    ).toBeChecked();
+      document.getElementById("symbol-grid-answer-key-description"),
+    ).toHaveTextContent("Add solutions after the puzzles.");
   });
 
   it("generates a preset batch locally and shows the answer-key choice", async () => {
@@ -233,11 +251,19 @@ describe("Symbol Grid generator flow", () => {
     vi.useFakeTimers();
     renderScreen();
 
+    const announcer = screen.getByRole("status");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveAttribute("aria-live", "polite");
+    expect(announcer).toHaveAttribute("aria-atomic", "true");
+    expect(announcer).toBeEmptyDOMElement();
+
     fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sharpening pencils and building your puzzle",
-    );
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveTextContent("Generating puzzle batch.");
+    expect(
+      screen.getByText(/Sharpening pencils and building your puzzle/),
+    ).toBeVisible();
 
     await act(async () => {
       await vi.runAllTimersAsync();
@@ -246,6 +272,10 @@ describe("Symbol Grid generator flow", () => {
     expect(
       screen.getByRole("heading", { name: "Puzzle batch generated" }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveTextContent(
+      "Puzzle batch generated. 1 puzzle generated. Answer-key preference saved.",
+    );
     expect(screen.getByText("Answer-key preference saved")).toBeInTheDocument();
   });
 
@@ -278,6 +308,8 @@ describe("Symbol Grid generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Puzzle needs another try" }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.getByRole("radio", { name: /^Expert/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
     expect(screen.getByRole("radio", { name: /^Expert/ })).toBeDisabled();

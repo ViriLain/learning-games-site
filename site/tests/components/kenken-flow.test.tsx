@@ -114,9 +114,19 @@ describe("KenKen generator flow", () => {
 
     const difficulty = screen.getByRole("group", { name: "Difficulty" });
     for (const name of KENKEN_PRESET_NAMES) {
-      expect(difficulty).toContainElement(
-        screen.getByRole("radio", { name: new RegExp(`^${name}`) }),
+      const radio = screen.getByRole("radio", {
+        name: new RegExp(`^${name}`),
+      });
+      expect(difficulty).toContainElement(radio);
+      expect(radio).toHaveAttribute(
+        "aria-describedby",
+        `kenken-preset-${name.toLowerCase()}-description`,
       );
+      expect(
+        document.getElementById(
+          `kenken-preset-${name.toLowerCase()}-description`,
+        ),
+      ).toHaveTextContent(KENKEN_PRESETS[name].size.toString());
     }
     expect(
       screen.queryByRole("radio", { name: "Custom" }),
@@ -131,9 +141,17 @@ describe("KenKen generator flow", () => {
       );
     }
 
+    const answerKey = screen.getByRole("checkbox", {
+      name: "Include answer key",
+    });
+    expect(answerKey).toBeChecked();
+    expect(answerKey).toHaveAttribute(
+      "aria-describedby",
+      "kenken-answer-key-description",
+    );
     expect(
-      screen.getByRole("checkbox", { name: "Include answer key" }),
-    ).toBeChecked();
+      document.getElementById("kenken-answer-key-description"),
+    ).toHaveTextContent("Add solutions after the puzzles.");
   });
 
   it("generates a preset batch locally with one random source and honest interim copy", async () => {
@@ -171,11 +189,19 @@ describe("KenKen generator flow", () => {
     vi.useFakeTimers();
     renderScreen();
 
+    const announcer = screen.getByRole("status");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveAttribute("aria-live", "polite");
+    expect(announcer).toHaveAttribute("aria-atomic", "true");
+    expect(announcer).toBeEmptyDOMElement();
+
     fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Sharpening pencils and building your puzzle",
-    );
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveTextContent("Generating puzzle batch.");
+    expect(
+      screen.getByText(/Sharpening pencils and building your puzzle/),
+    ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Generate worksheet" }),
     ).toBeDisabled();
@@ -187,6 +213,10 @@ describe("KenKen generator flow", () => {
     expect(
       screen.getByRole("heading", { name: "Puzzle batch generated" }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(announcer).toHaveTextContent(
+      "Puzzle batch generated. 1 puzzle generated. Answer-key preference saved.",
+    );
     expect(screen.getByText("Answer-key preference saved")).toBeInTheDocument();
   });
 
@@ -220,6 +250,8 @@ describe("KenKen generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Puzzle needs another try" }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.getByRole("alert")).toHaveTextContent(exhausted.error.message);
     expect(screen.getByRole("radio", { name: /^Expert/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
