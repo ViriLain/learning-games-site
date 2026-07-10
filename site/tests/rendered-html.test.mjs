@@ -6,14 +6,14 @@ const developmentPreviewMeta =
   /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
 const templateRoot = new URL("../", import.meta.url);
 
-async function render(pathname = "/") {
+async function render(pathname = "/", requestInit = {}) {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
-    new Request(new URL(pathname, "http://localhost/"), {
-      headers: { accept: "text/html" },
+    new Request(new URL(pathname, requestInit.origin ?? "http://localhost/"), {
+      headers: { accept: "text/html", ...requestInit.headers },
     }),
     {
       ASSETS: {
@@ -49,6 +49,66 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
   assert.doesNotMatch(
     html,
     /Your site is taking shape|Codex is building|react-loading-skeleton|Starter Project|site-creator-vinext-starter/i,
+  );
+});
+
+test("emits host-aware social metadata without an invalid preview card", async () => {
+  const response = await render("/", {
+    origin: "https://worksheets.example/",
+    headers: {
+      "x-forwarded-host": "worksheets.example",
+      "x-forwarded-proto": "https",
+    },
+  });
+  assert.equal(response.status, 200);
+
+  const html = await response.text();
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:type["'])(?=[^>]*\bcontent=["']website["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:title["'])(?=[^>]*\bcontent=["']Puzzle Worksheets \| Printable Math Puzzles["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:url["'])(?=[^>]*\bcontent=["']https:\/\/worksheets\.example\/["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']twitter:card["'])(?=[^>]*\bcontent=["']summary["'])[^>]*>/i,
+  );
+  assert.doesNotMatch(html, /(?:property|name)=["'](?:og|twitter):image["']/i);
+  await assert.rejects(access(new URL("../public/og.png", import.meta.url)));
+});
+
+test("derives the social origin from Host when forwarding headers are absent", async () => {
+  const response = await render("/", {
+    origin: "https://puzzles.example/",
+    headers: { host: "puzzles.example" },
+  });
+  const html = await response.text();
+
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:url["'])(?=[^>]*\bcontent=["']https:\/\/puzzles\.example\/["'])[^>]*>/i,
+  );
+});
+
+test("falls back safely when the forwarded host is malformed", async () => {
+  const response = await render("/", {
+    origin: "https://puzzles.example/",
+    headers: {
+      "x-forwarded-host": "puzzles.example/not-a-host",
+      "x-forwarded-proto": "https",
+    },
+  });
+  const html = await response.text();
+
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:url["'])(?=[^>]*\bcontent=["']http:\/\/localhost\/["'])[^>]*>/i,
   );
 });
 

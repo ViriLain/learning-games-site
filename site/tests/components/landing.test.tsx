@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(cleanup);
 
-import { metadata } from "../../app/layout";
+import { metadataForOrigin } from "../../app/layout";
 import Home from "../../app/page";
 
 describe("landing page", () => {
@@ -66,12 +66,16 @@ describe("landing page", () => {
   });
 
   it("publishes product metadata without starter preview language", () => {
+    const metadata = metadataForOrigin(new URL("https://worksheets.example/"));
+
     expect(metadata.title).toBe(
       "Puzzle Worksheets | Printable Math Puzzles",
     );
     expect(metadata.description).toMatch(/teachers.*printable worksheets/i);
 
     const serializedMetadata = JSON.stringify(metadata);
+    expect(serializedMetadata).toContain('"card":"summary"');
+    expect(serializedMetadata).not.toContain("og.png");
     expect(serializedMetadata).not.toMatch(
       /Starter Project|Your site is taking shape|codex-preview/i,
     );
