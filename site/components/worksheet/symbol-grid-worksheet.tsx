@@ -158,7 +158,16 @@ export function SymbolGridWorksheet({
                           </tr>
                         </tfoot>
                       </table>
-                      <div className="symbol-grid-palette">
+                      <div
+                        className="symbol-grid-palette"
+                        style={
+                          {
+                            "--worksheet-symbol-count": String(
+                              presentation.symbols.length,
+                            ),
+                          } as CSSProperties
+                        }
+                      >
                         <p>{presentation.valueRangeLabel}</p>
                         <ul
                           aria-label={`Symbol palette for puzzle ${currentPuzzleNumber}`}

@@ -202,6 +202,8 @@ describe("Symbol Grid worksheet", () => {
     const marks = Array.from(
       container.querySelectorAll<HTMLElement>(".symbol-grid-palette .symbol-mark"),
     );
+    const palette = container.querySelector<HTMLElement>(".symbol-grid-palette");
+    expect(palette).toHaveStyle({ "--worksheet-symbol-count": "12" });
     expect(marks).toHaveLength(SYMBOL_CSS_COLORS.length);
     for (const [index, color] of SYMBOL_CSS_COLORS.entries()) {
       expect(marks[index]).toHaveClass("symbol-mark");
@@ -214,6 +216,17 @@ describe("Symbol Grid worksheet", () => {
     );
     expect(globalCss).toMatch(
       /\.symbol-mark\s*{[^}]*-webkit-text-stroke:[^;}]+;[^}]*paint-order:[^;}]+;[^}]*text-shadow:/,
+    );
+
+    const printCss = readFileSync("app/print.css", "utf8");
+    expect(printCss).toMatch(
+      /\.symbol-grid-palette ul\s*{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(\s*var\(--worksheet-symbol-count\),\s*minmax\(0,\s*1fr\)\s*\)/,
+    );
+    expect(printCss).toMatch(
+      /\.symbol-grid-palette li\s*{[^}]*display:\s*grid;[^}]*font-size:\s*0;/,
+    );
+    expect(printCss).toMatch(
+      /\.symbol-grid-palette li span\[aria-hidden="true"\]\s*{[^}]*font-size:\s*0;[^}]*border-bottom:/,
     );
   });
 });

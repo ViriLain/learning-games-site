@@ -154,6 +154,46 @@
     block-size: var(--worksheet-palette-budget);
     margin-top: 0;
     padding-top: 7pt;
+    overflow: hidden;
+  }
+
+  .symbol-grid-palette p {
+    margin: 0 0 0.025in;
+    font-size: 6pt;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .symbol-grid-palette ul {
+    display: grid;
+    grid-template-columns: repeat(
+      var(--worksheet-symbol-count), minmax(0, 1fr)
+    );
+    gap: 0.02in;
+    align-items: start;
+    margin: 0;
+  }
+
+  .symbol-grid-palette li {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: 0.01in;
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .symbol-grid-palette li .symbol-mark {
+    font-size: 9pt;
+    line-height: 1;
+  }
+
+  .symbol-grid-palette li span[aria-hidden="true"] {
+    display: block;
+    width: 0.18in;
+    height: 0.05in;
+    font-size: 0;
+    border-bottom: 0.75pt solid #000;
   }
 
   .answer-key,
