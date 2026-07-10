@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(cleanup);
@@ -25,12 +26,28 @@ describe("landing page", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the skip target focusable without adding it to the tab order", async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    const main = screen.getByRole("main");
+    const homeLink = screen.getByRole("link", {
+      name: "Puzzle Worksheets home",
+    });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).toHaveAttribute("tabindex", "-1");
+
+    await user.tab();
+    expect(skipLink).toHaveFocus();
+    await user.tab();
+    expect(homeLink).toHaveFocus();
+  });
+
   it("uses semantic headings and links for both puzzle choices", () => {
     render(<Home />);
 
-    expect(
-      screen.getByRole("link", { name: "Skip to main content" }),
-    ).toHaveAttribute("href", "#main-content");
     expect(
       screen.getByRole("heading", { level: 2, name: "Choose a puzzle" }),
     ).toBeInTheDocument();

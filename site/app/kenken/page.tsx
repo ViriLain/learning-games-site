@@ -14,7 +14,7 @@ export default function KenKenPage() {
   return (
     <div className="site-shell">
       <SiteHeader />
-      <main id="main-content" className="generator-main">
+      <main id="main-content" className="generator-main" tabIndex={-1}>
         <Link className="back-link" href="/">
           <span aria-hidden="true">←</span> All puzzle types
         </Link>

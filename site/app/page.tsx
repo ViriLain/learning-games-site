@@ -6,7 +6,7 @@ export default function Home() {
     <div className="site-shell">
       <SiteHeader />
 
-      <main id="main-content" className="landing-main">
+      <main id="main-content" className="landing-main" tabIndex={-1}>
         <section className="hero" aria-labelledby="page-title">
           <div className="hero__copy">
             <p className="eyebrow">Fresh puzzles. Zero prep.</p>

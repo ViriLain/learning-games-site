@@ -72,18 +72,27 @@ afterEach(() => {
 });
 
 describe("KenKen route", () => {
-  it("uses the classroom shell and a semantic generator heading", () => {
+  it("uses a focusable skip target without changing route tab order", async () => {
+    const user = userEvent.setup();
     render(<KenKenPage />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Make a KenKen" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Skip to main content" }),
-    ).toHaveAttribute("href", "#main-content");
-    expect(
-      screen.getByRole("link", { name: /puzzle worksheets home/i }),
-    ).toHaveAttribute("href", "/");
+    const skipLink = screen.getByRole("link", { name: "Skip to main content" });
+    const main = screen.getByRole("main");
+    const homeLink = screen.getByRole("link", {
+      name: /puzzle worksheets home/i,
+    });
+    expect(skipLink).toHaveAttribute("href", "#main-content");
+    expect(main).toHaveAttribute("id", "main-content");
+    expect(main).toHaveAttribute("tabindex", "-1");
+    expect(homeLink).toHaveAttribute("href", "/");
+
+    await user.tab();
+    expect(skipLink).toHaveFocus();
+    await user.tab();
+    expect(homeLink).toHaveFocus();
   });
 
   it("publishes route-specific metadata", () => {
