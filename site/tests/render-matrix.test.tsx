@@ -11,6 +11,8 @@ import {
   groupWorksheetPages,
   worksheetLayoutCssVariables,
 } from "../lib/presentation/layout";
+import { buildKenKenPresentation } from "../lib/presentation/kenken";
+import { buildSymbolGridPresentation } from "../lib/presentation/symbol-grid";
 import { KENKEN_PRESET_NAMES, KENKEN_PRESETS } from "../lib/puzzles/kenken/config";
 import { generateKenKen } from "../lib/puzzles/kenken/generate";
 import type { KenKenPuzzle } from "../lib/puzzles/kenken/types";
@@ -52,23 +54,23 @@ type CanonicalRenderCase =
 const CANONICAL_RENDER_MATRIX: readonly CanonicalRenderCase[] = [
   ...SYMBOL_GRID_PRESET_NAMES.flatMap((presetName, presetIndex) =>
     WORKSHEET_COUNTS.flatMap((count, countIndex) =>
-      ANSWER_KEY_OPTIONS.map((includeAnswerKey, answerIndex) => ({
+      ANSWER_KEY_OPTIONS.map((includeAnswerKey) => ({
         puzzleType: "symbol-grid" as const,
         presetName,
         count,
         includeAnswerKey,
-        seed: 10_000 + presetIndex * 100 + countIndex * 10 + answerIndex,
+        seed: 10_000 + presetIndex * 100 + countIndex * 10,
       })),
     ),
   ),
   ...KENKEN_PRESET_NAMES.flatMap((presetName, presetIndex) =>
     WORKSHEET_COUNTS.flatMap((count, countIndex) =>
-      ANSWER_KEY_OPTIONS.map((includeAnswerKey, answerIndex) => ({
+      ANSWER_KEY_OPTIONS.map((includeAnswerKey) => ({
         puzzleType: "kenken" as const,
         presetName,
         count,
         includeAnswerKey,
-        seed: 20_000 + presetIndex * 100 + countIndex * 10 + answerIndex,
+        seed: 20_000 + presetIndex * 100 + countIndex * 10,
       })),
     ),
   ),
@@ -153,6 +155,10 @@ function generateSymbolGridWorksheet(
   );
 }
 
+function textContents(elements: Iterable<Element>) {
+  return Array.from(elements, (element) => element.textContent?.trim() ?? "");
+}
+
 function renderSymbolGridCase(
   settings: SymbolGridGenerationSettings,
   count: WorksheetCount,
@@ -160,6 +166,7 @@ function renderSymbolGridCase(
   seed: number,
 ) {
   const puzzles = generateSymbolGridWorksheet(settings, count, seed);
+  const presentations = puzzles.map(buildSymbolGridPresentation);
   const { container } = render(
     <SymbolGridWorksheet
       includeAnswerKey={includeAnswerKey}
@@ -172,19 +179,57 @@ function renderSymbolGridCase(
     'table[aria-label^="Symbol Grid puzzle "]',
   );
   expect(puzzleTables).toHaveLength(count);
-  for (const table of puzzleTables) {
+  for (const [puzzleIndex, table] of puzzleTables.entries()) {
+    const presentation = presentations[puzzleIndex];
     expect(table.querySelectorAll("tbody tr")).toHaveLength(settings.gridSize);
     expect(table.querySelectorAll("tbody td.puzzle-cell")).toHaveLength(
       settings.gridSize * settings.gridSize,
     );
+    expect(
+      textContents(table.querySelectorAll("tbody td.puzzle-cell .symbol-mark")),
+    ).toEqual(presentation.rows.flat().map((cell) => cell.symbol));
+
+    const renderedRowHints = table.querySelectorAll<HTMLElement>(
+      "tbody th.puzzle-hint--row",
+    );
+    expect(renderedRowHints).toHaveLength(presentation.size);
+    for (const [rowIndex, hint] of renderedRowHints.entries()) {
+      const expectedHint = presentation.hintLookup.row[rowIndex];
+      expect(hint.textContent?.trim()).toBe(
+        expectedHint === undefined ? "—" : String(expectedHint),
+      );
+      expect(hint).toHaveAttribute(
+        "aria-label",
+        `Row ${rowIndex + 1} sum: ${expectedHint ?? "no clue"}`,
+      );
+    }
+
+    const renderedColumnHints = table.querySelectorAll<HTMLElement>(
+      "tfoot th.puzzle-hint--column",
+    );
+    expect(renderedColumnHints).toHaveLength(presentation.size);
+    for (const [columnIndex, hint] of renderedColumnHints.entries()) {
+      const expectedHint = presentation.hintLookup.col[columnIndex];
+      expect(hint.textContent?.trim()).toBe(
+        expectedHint === undefined ? "—" : String(expectedHint),
+      );
+      expect(hint).toHaveAttribute(
+        "aria-label",
+        `Column ${columnIndex + 1} sum: ${expectedHint ?? "no clue"}`,
+      );
+    }
   }
 
   const palettes = container.querySelectorAll(".symbol-grid-palette");
   expect(palettes).toHaveLength(count);
-  for (const palette of palettes) {
+  for (const [puzzleIndex, palette] of palettes.entries()) {
+    const presentation = presentations[puzzleIndex];
     expect(palette.querySelectorAll("li")).toHaveLength(settings.numSymbols);
-    expect(palette).toHaveTextContent(
-      `Values: ${settings.valueMin}–${settings.valueMax}`,
+    expect(palette).toHaveTextContent(presentation.valueRangeLabel);
+    expect(
+      textContents(palette.querySelectorAll("li .symbol-mark")),
+    ).toEqual(
+      presentation.symbols.map((symbol) => symbol.symbol),
     );
   }
 
@@ -201,12 +246,20 @@ function renderSymbolGridCase(
   );
 
   if (includeAnswerKey) {
-    for (const table of container.querySelectorAll<HTMLTableElement>(
+    const answerTables = container.querySelectorAll<HTMLTableElement>(
       'table[aria-label^="Symbol Grid answers for puzzle "]',
-    )) {
+    );
+    for (const [puzzleIndex, table] of answerTables.entries()) {
+      const presentation = presentations[puzzleIndex];
       expect(table.querySelectorAll("tbody tr")).toHaveLength(
         settings.numSymbols,
       );
+      expect(textContents(table.querySelectorAll("tbody tr td"))).toEqual(
+        presentation.answerRows.map((answer) => String(answer.value)),
+      );
+      expect(
+        textContents(table.querySelectorAll("tbody tr th .symbol-mark")),
+      ).toEqual(presentation.answerRows.map((answer) => answer.symbol));
     }
   }
 }
@@ -231,6 +284,7 @@ function renderKenKenCase(
 ) {
   const preset = KENKEN_PRESETS[presetName];
   const puzzles = generateKenKenWorksheet(presetName, count, seed);
+  const presentations = puzzles.map(buildKenKenPresentation);
   const { container } = render(
     <KenKenWorksheet
       includeAnswerKey={includeAnswerKey}
@@ -243,11 +297,32 @@ function renderKenKenCase(
     'table[aria-label^="KenKen puzzle "]',
   );
   expect(puzzleTables).toHaveLength(count);
-  for (const table of puzzleTables) {
+  for (const [puzzleIndex, table] of puzzleTables.entries()) {
+    const presentation = presentations[puzzleIndex];
     expect(table.querySelectorAll("tbody tr")).toHaveLength(preset.size);
-    expect(table.querySelectorAll("tbody td.puzzle-cell")).toHaveLength(
+    const renderedCells = table.querySelectorAll<HTMLElement>(
+      "tbody td.puzzle-cell",
+    );
+    expect(renderedCells).toHaveLength(
       preset.size * preset.size,
     );
+    for (const [cellIndex, renderedCell] of renderedCells.entries()) {
+      const expectedCell = presentation.rows.flat()[cellIndex];
+      expect(
+        renderedCell.querySelector(".kenken-cage-label")?.textContent ?? null,
+      ).toBe(expectedCell.label);
+      expect(
+        Array.from(renderedCell.classList).filter((className) =>
+          className.startsWith("cage-"),
+        ),
+      ).toEqual(expectedCell.classes);
+      expect(renderedCell).toHaveAttribute(
+        "aria-label",
+        `Row ${expectedCell.row + 1}, column ${
+          expectedCell.column + 1
+        }; cage ${expectedCell.cageNumber}; clue ${expectedCell.cageLabel}`,
+      );
+    }
   }
   const headings = container.querySelectorAll(".worksheet-puzzle h2");
   expect(headings).toHaveLength(count);
@@ -268,24 +343,79 @@ function renderKenKenCase(
   );
 
   if (includeAnswerKey) {
-    for (const table of container.querySelectorAll<HTMLTableElement>(
+    const answerTables = container.querySelectorAll<HTMLTableElement>(
       'table[aria-label^="KenKen answers for puzzle "]',
-    )) {
+    );
+    for (const [puzzleIndex, table] of answerTables.entries()) {
+      const presentation = presentations[puzzleIndex];
       expect(table.querySelectorAll("tbody td")).toHaveLength(
         preset.size * preset.size,
       );
+      expect(textContents(table.querySelectorAll("tbody td"))).toEqual(
+        presentation.answerRows.flat().map(String),
+      );
     }
   }
+}
+
+function canonicalTupleKey({
+  puzzleType,
+  presetName,
+  count,
+  includeAnswerKey,
+}: Omit<CanonicalRenderCase, "seed">) {
+  return `${puzzleType}|${presetName}|${count}|${includeAnswerKey}`;
+}
+
+function canonicalSeedPairKey({
+  puzzleType,
+  presetName,
+  count,
+}: CanonicalRenderCase) {
+  return `${puzzleType}|${presetName}|${count}`;
 }
 
 afterEach(cleanup);
 
 describe("canonical worksheet render matrix", () => {
   it("contains exactly 48 puzzle, preset, count, and answer-key cases", () => {
+    const expectedKeys = (["symbol-grid", "kenken"] as const).flatMap(
+      (puzzleType) =>
+        (["Easy", "Medium", "Hard", "Expert"] as const).flatMap(
+          (presetName) =>
+            ([1, 2, 4] as const).flatMap((count) =>
+              ([false, true] as const).map((includeAnswerKey) =>
+                canonicalTupleKey({
+                  puzzleType,
+                  presetName,
+                  count,
+                  includeAnswerKey,
+                }),
+              ),
+            ),
+        ),
+    );
+    const actualKeys = CANONICAL_RENDER_MATRIX.map(canonicalTupleKey);
+
     expect(CANONICAL_RENDER_MATRIX).toHaveLength(48);
-    expect(
-      new Set(CANONICAL_RENDER_MATRIX.map((entry) => entry.seed)).size,
-    ).toBe(48);
+    expect(new Set(expectedKeys).size).toBe(48);
+    expect(new Set(actualKeys).size).toBe(48);
+    expect([...actualKeys].sort()).toEqual([...expectedKeys].sort());
+
+    const seedsByAnswerPair = new Map<string, Set<number>>();
+    for (const testCase of CANONICAL_RENDER_MATRIX) {
+      const key = canonicalSeedPairKey(testCase);
+      const seeds = seedsByAnswerPair.get(key) ?? new Set<number>();
+      seeds.add(testCase.seed);
+      seedsByAnswerPair.set(key, seeds);
+    }
+    expect(seedsByAnswerPair.size).toBe(24);
+    for (const seeds of seedsByAnswerPair.values()) {
+      expect(seeds.size).toBe(1);
+    }
+    expect(new Set(CANONICAL_RENDER_MATRIX.map((entry) => entry.seed)).size).toBe(
+      24,
+    );
   });
 
   it.each(CANONICAL_RENDER_MATRIX)(
@@ -346,17 +476,33 @@ const CUSTOM_SYMBOL_GRID_SETTINGS = [
 const CUSTOM_RENDER_CASES = CUSTOM_SYMBOL_GRID_SETTINGS.flatMap(
   ({ label, settings, seed }, settingsIndex) =>
     ([1, 4] as const).flatMap((count, countIndex) =>
-      ANSWER_KEY_OPTIONS.map((includeAnswerKey, answerIndex) => ({
+      ANSWER_KEY_OPTIONS.map((includeAnswerKey) => ({
         label,
         settings,
         count,
         includeAnswerKey,
-        seed: seed + settingsIndex * 100 + countIndex * 10 + answerIndex,
+        seed: seed + settingsIndex * 100 + countIndex * 10,
       })),
     ),
 );
 
 describe("Custom Symbol Grid render boundaries", () => {
+  it("uses one unique fixed seed per settings and count pair", () => {
+    const pairSeeds = new Map<string, Set<number>>();
+    for (const testCase of CUSTOM_RENDER_CASES) {
+      const key = `${testCase.label}|${testCase.count}`;
+      const seeds = pairSeeds.get(key) ?? new Set<number>();
+      seeds.add(testCase.seed);
+      pairSeeds.set(key, seeds);
+    }
+
+    expect(pairSeeds.size).toBe(4);
+    for (const seeds of pairSeeds.values()) {
+      expect(seeds.size).toBe(1);
+    }
+    expect(new Set(CUSTOM_RENDER_CASES.map((entry) => entry.seed)).size).toBe(4);
+  });
+
   it.each(CUSTOM_RENDER_CASES)(
     "$label count $count answers $includeAnswerKey",
     ({ settings, count, includeAnswerKey, seed }) => {
@@ -371,12 +517,7 @@ describe("Custom Symbol Grid render boundaries", () => {
       });
       expect(validation.ok).toBe(true);
 
-      renderSymbolGridCase(
-        settings,
-        count,
-        includeAnswerKey,
-        seed,
-      );
+      renderSymbolGridCase(settings, count, includeAnswerKey, seed);
     },
     2_000,
   );
