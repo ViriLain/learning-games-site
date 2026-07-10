@@ -6,6 +6,8 @@
   --grid-line-bold: rgb(82 134 151 / 0.12);
   --blue: #4f9ddf;
   --blue-dark: #23669e;
+  --school-blue: #254c87;
+  --header-foreground: #fffdf5;
   --coral: #ff776d;
   --coral-dark: #bd4038;
   --yellow: #ffe66d;
@@ -87,23 +89,34 @@ select {
   margin-inline: auto;
 }
 
+.site-header-band {
+  border-bottom: 4px solid var(--ink);
+  color: var(--header-foreground);
+  background: var(--school-blue);
+  box-shadow: 0 6px 0 rgb(34 33 31 / 0.24);
+}
+
 .site-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding-block: 24px 12px;
+  padding-block: 18px;
 }
 
 .wordmark {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: var(--ink);
+  color: var(--header-foreground);
   font-size: 0.82rem;
   line-height: 1.05;
   text-decoration: none;
   text-transform: uppercase;
+}
+
+.site-header .wordmark:focus-visible {
+  outline-color: var(--yellow);
 }
 
 .wordmark > span:last-child {
@@ -121,6 +134,7 @@ select {
   height: 45px;
   place-items: center;
   border: 3px solid var(--ink);
+  color: var(--ink);
   background: var(--yellow);
   box-shadow: 4px 4px 0 var(--ink);
   font-size: 1rem;
