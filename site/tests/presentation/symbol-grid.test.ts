@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { buildSymbolGridPresentation } from "../../lib/presentation/symbol-grid";
 import type {
@@ -36,6 +36,10 @@ describe("buildSymbolGridPresentation", () => {
     expect(presentation.hintLookup).toEqual(
       parityFixtures.symbolGrid.expectedHintLookup,
     );
+    expectTypeOf(presentation.hintLookup.row[1]).toEqualTypeOf<
+      number | undefined
+    >();
+    expect(presentation.hintLookup.row[1]).toBeUndefined();
   });
 
   it("selects the matching symbol and color for every grid cell", () => {
@@ -102,7 +106,7 @@ describe("buildSymbolGridPresentation", () => {
     );
   });
 
-  it("rejects duplicate hints instead of silently replacing one", () => {
+  it("matches Python last-write-wins behavior for duplicate hints", () => {
     const puzzle = fixturePuzzle();
     const invalid: SymbolGridPuzzle = {
       ...puzzle,
@@ -112,8 +116,6 @@ describe("buildSymbolGridPresentation", () => {
       ],
     };
 
-    expect(() => buildSymbolGridPresentation(invalid)).toThrow(
-      "Duplicate row hint at index 0.",
-    );
+    expect(buildSymbolGridPresentation(invalid).hintLookup.row[0]).toBe(10);
   });
 });

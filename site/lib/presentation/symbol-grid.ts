@@ -18,8 +18,8 @@ export interface SymbolGridAnswerRow extends SymbolGridRenderSymbol {
 }
 
 export interface SymbolGridHintLookup {
-  readonly row: Readonly<Record<number, number>>;
-  readonly col: Readonly<Record<number, number>>;
+  readonly row: Readonly<Partial<Record<number, number>>>;
+  readonly col: Readonly<Partial<Record<number, number>>>;
 }
 
 export interface SymbolGridPresentation {
@@ -131,9 +131,6 @@ function buildHintLookup(
     requireSafeInteger(hint.total, `Hint ${hintIndex} total`);
 
     const axisLookup = hint.axis === "row" ? row : col;
-    if (Object.hasOwn(axisLookup, hint.index)) {
-      throw new RangeError(`Duplicate ${hint.axis} hint at index ${hint.index}.`);
-    }
     axisLookup[hint.index] = hint.total;
   }
 
