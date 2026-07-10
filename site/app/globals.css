@@ -1,26 +1,524 @@
-@import "tailwindcss";
-
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #22211f;
+  --paper: #fffdf5;
+  --paper-bright: #ffffff;
+  --grid-line: rgb(82 134 151 / 0.18);
+  --grid-line-bold: rgb(82 134 151 / 0.12);
+  --blue: #4f9ddf;
+  --blue-dark: #23669e;
+  --coral: #ff776d;
+  --coral-dark: #bd4038;
+  --yellow: #ffe66d;
+  --shadow: 7px 7px 0 var(--ink);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  min-width: 320px;
+  background: var(--paper);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-line-bold) 2px, transparent 2px),
+    linear-gradient(90deg, var(--grid-line-bold) 2px, transparent 2px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-position: -2px -2px;
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 4px solid #1769aa;
+  outline-offset: 4px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 800;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.site-shell {
+  min-height: 100vh;
+}
+
+.site-header,
+.landing-main,
+.site-footer {
+  width: min(1180px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 24px 12px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  line-height: 1.05;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.wordmark > span:last-child {
+  display: grid;
+}
+
+.wordmark strong {
+  font-size: 1.18rem;
+  letter-spacing: 0.06em;
+}
+
+.wordmark__mark {
+  display: grid;
+  width: 50px;
+  height: 45px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 1rem;
+  font-weight: 900;
+  transform: rotate(-3deg);
+}
+
+.site-header__note {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.landing-main {
+  padding-block: 24px 72px;
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(230px, 0.7fr);
+  gap: clamp(32px, 6vw, 84px);
+  align-items: center;
+  padding: clamp(36px, 7vw, 78px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  width: 78px;
+  height: 20px;
+  background: rgb(255 230 109 / 0.78);
+  content: "";
+}
+
+.hero::before {
+  top: -10px;
+  left: 12%;
+  transform: rotate(-2deg);
+}
+
+.hero::after {
+  right: 9%;
+  bottom: -10px;
+  transform: rotate(3deg);
+}
+
+.eyebrow,
+.section-heading__kicker,
+.puzzle-card__label {
+  margin: 0 0 10px;
+  color: var(--coral-dark);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero h1,
+.section-heading h2,
+.puzzle-card h3,
+.error-card h1 {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+}
+
+.hero h1 {
+  max-width: 760px;
+  font-size: clamp(2.7rem, 6.4vw, 5.7rem);
+}
+
+.hero h1 span {
+  color: var(--blue-dark);
+}
+
+.hero__lede {
+  max-width: 690px;
+  margin: 24px 0 0;
+  font-size: clamp(1rem, 1.8vw, 1.22rem);
+  font-weight: 650;
+}
+
+.hero-note {
+  padding: 28px 26px 24px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: rotate(2deg);
+}
+
+.hero-note__title {
+  margin: 0 0 14px;
+  border-bottom: 2px solid var(--ink);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.hero-note ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.5rem;
+  font-weight: 800;
+}
+
+.puzzle-picker {
+  padding-top: clamp(68px, 10vw, 112px);
+}
+
+.section-heading {
+  max-width: 680px;
+  margin-bottom: 34px;
+}
+
+.section-heading h2 {
+  font-size: clamp(2.15rem, 4vw, 3.6rem);
+}
+
+.section-heading > p:last-child {
+  margin: 12px 0 0;
+  font-weight: 650;
+}
+
+.puzzle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(26px, 4vw, 44px);
+}
+
+.puzzle-card {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.75fr) minmax(0, 1.25fr);
+  min-width: 0;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.puzzle-card:hover {
+  box-shadow: 10px 10px 0 var(--ink);
+  transform: translate(-3px, -3px);
+}
+
+.puzzle-card__preview {
+  display: grid;
+  min-height: 290px;
+  place-items: center;
+  padding: 28px;
+  border-right: 4px solid var(--ink);
+}
+
+.puzzle-card--coral .puzzle-card__preview {
+  background: var(--coral);
+}
+
+.puzzle-card--blue .puzzle-card__preview {
+  background: var(--blue);
+}
+
+.puzzle-card__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(26px, 4vw, 40px);
+}
+
+.puzzle-card--blue .puzzle-card__label {
+  color: var(--blue-dark);
+}
+
+.puzzle-card h3 {
+  font-size: clamp(1.9rem, 3.2vw, 2.8rem);
+}
+
+.puzzle-card__copy > p:not(.puzzle-card__label) {
+  margin: 16px 0 28px;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.button-link {
+  display: inline-block;
+  margin-top: auto;
+  padding: 11px 16px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.button-link:hover {
+  box-shadow: 2px 2px 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+.mini-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.55);
+}
+
+.mini-grid > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.mini-grid > span:nth-child(3n) {
+  border-right: 0;
+}
+
+.mini-grid > span:nth-last-child(-n + 3) {
+  border-bottom: 0;
+}
+
+.mini-grid__sum {
+  position: absolute;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.mini-grid__sum--row {
+  top: 58px;
+  right: -38px;
+}
+
+.mini-grid__sum--column {
+  bottom: -25px;
+  left: 50px;
+}
+
+.mini-grid--kenken > span {
+  align-items: start;
+  justify-items: start;
+  padding: 3px;
+  font-size: 0.62rem;
+}
+
+.mini-grid--kenken > span:nth-child(1),
+.mini-grid--kenken > span:nth-child(2) {
+  border-bottom-width: 4px;
+}
+
+.mini-grid--kenken > span:nth-child(5),
+.mini-grid--kenken > span:nth-child(8) {
+  border-right-width: 4px;
+}
+
+.site-footer {
+  padding-block: 0 38px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.error-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 28px;
+}
+
+.error-card {
+  width: min(640px, 100%);
+  padding: clamp(32px, 7vw, 64px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.error-card h1 {
+  font-size: clamp(2.2rem, 6vw, 4.2rem);
+}
+
+.error-card > p:not(.eyebrow) {
+  margin: 18px 0 28px;
+  font-weight: 650;
+}
+
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 0.45fr);
+    padding: clamp(32px, 6vw, 56px);
+  }
+
+  .puzzle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .site-header,
+  .landing-main,
+  .site-footer {
+    width: min(100% - 28px, 1180px);
+  }
+
+  .site-header {
+    align-items: flex-start;
+  }
+
+  .site-header__note {
+    max-width: 180px;
+    text-align: right;
+  }
+
+  .landing-main {
+    padding-top: 16px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    border-width: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .hero h1 {
+    font-size: clamp(2.55rem, 13vw, 4.5rem);
+  }
+
+  .hero-note {
+    width: min(330px, 100%);
+  }
+
+  .puzzle-card {
+    grid-template-columns: minmax(0, 1fr);
+    border-width: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .puzzle-card__preview {
+    min-height: 220px;
+    border-right: 0;
+    border-bottom: 3px solid var(--ink);
+  }
+}
+
+@media (max-width: 430px) {
+  .site-header__note {
+    display: none;
+  }
+
+  .wordmark__mark {
+    width: 44px;
+    height: 40px;
+  }
+
+  .hero {
+    padding: 34px 24px 38px;
+  }
+
+  .puzzle-card__copy {
+    padding: 26px 23px 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .wordmark__mark,
+  .hero-note,
+  .hero::before,
+  .hero::after {
+    transform: none;
+  }
 }
