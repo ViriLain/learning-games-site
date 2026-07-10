@@ -52,9 +52,7 @@ export function SymbolGridScreen({
     [generatePuzzle, randomFactory],
   );
   const generator = useWorksheetGenerator({ generate: generateBatch });
-  const formDisabled =
-    generator.state.status === "generating" ||
-    generator.state.status === "ready";
+  const formDisabled = generator.state.status !== "configuring";
 
   return (
     <section className="generator-screen" aria-labelledby="symbol-grid-title">
@@ -63,7 +61,7 @@ export function SymbolGridScreen({
         <h1 id="symbol-grid-title">Make a Symbol Grid</h1>
         <p>
           Choose a challenge, generate the puzzles in your browser, and get a
-          classroom-ready batch without sending student work anywhere.
+          fresh puzzle batch without sending student work anywhere.
         </p>
       </div>
 
@@ -129,7 +127,7 @@ export function SymbolGridScreen({
               <p className="status-card__check" aria-hidden="true">
                 ✓
               </p>
-              <h2>Worksheet ready</h2>
+              <h2>Puzzle batch generated</h2>
               <p className="ready-count">
                 {generator.state.worksheets.length}{" "}
                 {generator.state.worksheets.length === 1 ? "puzzle" : "puzzles"}{" "}
@@ -137,12 +135,12 @@ export function SymbolGridScreen({
               </p>
               <p>
                 {generator.state.settings.includeAnswerKey
-                  ? "Answer key included"
-                  : "Answer key not included"}
+                  ? "Answer-key preference saved"
+                  : "No answer key requested"}
               </p>
               <p className="ready-note">
-                The printable worksheet layout is the next step; your generated
-                puzzle batch is ready and retained here.
+                The printable worksheet layout will be added in Task 15. Your
+                generated puzzles and print preferences stay here for that step.
               </p>
               <button
                 className="generator-button"

@@ -32,6 +32,16 @@ type SymbolGridFormField =
   | "hintFraction"
   | "worksheetCount";
 
+const VALIDATION_TARGET_IDS = {
+  gridSize: "gridSize-input",
+  symbolCount: "symbolCount-input",
+  valueMin: "valueMin-input",
+  valueMax: "valueMax-input",
+  distinctValues: "distinctValues-input",
+  hintFraction: "hintFraction-input",
+  worksheetCount: "worksheetCount-group",
+} as const satisfies Record<SymbolGridFormField, string>;
+
 interface CustomValues {
   readonly gridSize: string;
   readonly symbolCount: string;
@@ -81,6 +91,8 @@ export function SymbolGridForm({
   const [errors, setErrors] = useState<
     readonly ValidationError<SymbolGridFormField>[]
   >([]);
+  const distinctValuesError = findError(errors, "distinctValues");
+  const worksheetCountError = findError(errors, "worksheetCount");
 
   const clearError = (field: SymbolGridFormField) => {
     setErrors((current) => current.filter((error) => error.field !== field));
@@ -132,6 +144,25 @@ export function SymbolGridForm({
 
   return (
     <form className="generator-form" noValidate onSubmit={submit}>
+      {errors.length > 0 ? (
+        <section
+          aria-live="assertive"
+          className="validation-summary"
+          role="alert"
+        >
+          <h2>Fix these settings</h2>
+          <ul>
+            {errors.map((error, index) => (
+              <li key={`${error.field}-${index}`}>
+                <a href={`#${VALIDATION_TARGET_IDS[error.field]}`}>
+                  {error.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <fieldset className="choice-fieldset" disabled={disabled}>
         <legend>Difficulty</legend>
         <div className="preset-grid">
@@ -216,8 +247,13 @@ export function SymbolGridForm({
             />
             <label className="check-field">
               <input
+                aria-describedby={
+                  distinctValuesError ? "distinctValues-error" : undefined
+                }
+                aria-invalid={distinctValuesError ? true : undefined}
                 aria-label="Use distinct symbol values"
                 checked={customValues.distinctValues}
+                id={VALIDATION_TARGET_IDS.distinctValues}
                 onChange={(event) => {
                   setCustomValues((current) => ({
                     ...current,
@@ -230,6 +266,11 @@ export function SymbolGridForm({
               <span>
                 <strong>Use distinct symbol values</strong>
                 <small>Each symbol gets a different answer.</small>
+                {distinctValuesError ? (
+                  <small className="field-error" id="distinctValues-error">
+                    {distinctValuesError.message}
+                  </small>
+                ) : null}
               </span>
             </label>
           </div>
@@ -237,7 +278,16 @@ export function SymbolGridForm({
       ) : null}
 
       <div className="worksheet-options">
-        <fieldset className="choice-fieldset" disabled={disabled}>
+        <fieldset
+          aria-describedby={
+            worksheetCountError ? "worksheetCount-error" : undefined
+          }
+          aria-invalid={worksheetCountError ? true : undefined}
+          className="choice-fieldset"
+          disabled={disabled}
+          id={VALIDATION_TARGET_IDS.worksheetCount}
+          tabIndex={-1}
+        >
           <legend>Puzzles per worksheet</legend>
           <div className="segmented-options">
             {["1", "2", "4"].map((count) => (
@@ -256,6 +306,11 @@ export function SymbolGridForm({
               </label>
             ))}
           </div>
+          {worksheetCountError ? (
+            <small className="field-error" id="worksheetCount-error">
+              {worksheetCountError.message}
+            </small>
+          ) : null}
         </fieldset>
 
         <label className="check-field check-field--answer">
@@ -306,6 +361,7 @@ function NumberField({
       <input
         aria-describedby={error ? errorId : undefined}
         aria-invalid={error ? true : undefined}
+        id={VALIDATION_TARGET_IDS[name]}
         name={name}
         onChange={(event) => onChange(event.target.value)}
         step={step}
