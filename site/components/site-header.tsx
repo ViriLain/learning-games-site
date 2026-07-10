@@ -4,7 +4,7 @@ export function SiteHeader() {
   return (
     <>
       <a className="skip-link" href="#main-content">
-        Skip to puzzle choices
+        Skip to main content
       </a>
       <div className="site-header-band">
         <header className="site-header">

@@ -29,6 +29,9 @@ describe("landing page", () => {
     render(<Home />);
 
     expect(
+      screen.getByRole("link", { name: "Skip to main content" }),
+    ).toHaveAttribute("href", "#main-content");
+    expect(
       screen.getByRole("heading", { level: 2, name: "Choose a puzzle" }),
     ).toBeInTheDocument();
     expect(

@@ -76,6 +76,9 @@ test("removes disposable starter surfaces and dependencies", async () => {
     "drizzle.config.ts",
     "examples/d1",
     "postcss.config.mjs",
+    "public/file.svg",
+    "public/globe.svg",
+    "public/window.svg",
   ];
 
   await Promise.all(

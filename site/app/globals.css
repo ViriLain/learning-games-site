@@ -366,11 +366,11 @@ select {
   font-weight: 900;
 }
 
-.mini-grid > span:nth-child(3n) {
+.mini-grid > span:nth-of-type(3n) {
   border-right: 0;
 }
 
-.mini-grid > span:nth-last-child(-n + 3) {
+.mini-grid > span:nth-of-type(n + 7) {
   border-bottom: 0;
 }
 
@@ -443,14 +443,16 @@ select {
   font-weight: 650;
 }
 
+@media (max-width: 1220px) {
+  .puzzle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 980px) {
   .hero {
     grid-template-columns: minmax(0, 1fr) minmax(210px, 0.45fr);
     padding: clamp(32px, 6vw, 56px);
-  }
-
-  .puzzle-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
