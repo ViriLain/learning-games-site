@@ -168,9 +168,12 @@ describe("Symbol Grid worksheet", () => {
     const diamondBlank = within(palette).getByRole("listitem", {
       name: "♦, value blank",
     });
-    expect(within(starBlank).getByText("★")).toHaveAttribute(
-      "aria-hidden",
-      "true",
+    const starSymbol = within(starBlank).getByText("★");
+    expect(starSymbol).toHaveAttribute("aria-hidden", "true");
+    expect(starSymbol).toHaveClass("symbol-mark");
+    expect(starSymbol).not.toHaveClass("symbol-value-blank");
+    expect(starBlank.querySelector(".symbol-value-blank")).toHaveTextContent(
+      "= ______",
     );
     expect(within(diamondBlank).getByText("♦")).toHaveAttribute(
       "aria-hidden",
@@ -255,7 +258,13 @@ describe("Symbol Grid worksheet", () => {
         /\.symbol-grid-palette li\s*{[^}]*display:\s*grid;[^}]*font-size:\s*0;/,
       );
       expect(printCss).toMatch(
-        /\.symbol-grid-palette li span\[aria-hidden="true"\]\s*{[^}]*font-size:\s*0;[^}]*border-bottom:/,
+        /\.symbol-grid-palette li \.symbol-mark\s*{[^}]*font-size:\s*9pt;/,
+      );
+      expect(printCss).toMatch(
+        /\.symbol-grid-palette li \.symbol-value-blank\s*{[^}]*font-size:\s*0;[^}]*border-bottom:/,
+      );
+      expect(printCss).not.toMatch(
+        /\.symbol-grid-palette li span\[aria-hidden="true"\]\s*{/,
       );
     },
   );

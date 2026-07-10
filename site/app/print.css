@@ -189,7 +189,7 @@
     line-height: 1;
   }
 
-  .symbol-grid-palette li span[aria-hidden="true"] {
+  .symbol-grid-palette li .symbol-value-blank {
     display: block;
     width: 0.18in;
     height: 0.05in;

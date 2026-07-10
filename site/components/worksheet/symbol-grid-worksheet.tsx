@@ -192,7 +192,12 @@ export function SymbolGridWorksheet({
                               >
                                 {symbol.symbol}
                               </span>
-                              <span aria-hidden="true"> = ______</span>
+                              <span
+                                aria-hidden="true"
+                                className="symbol-value-blank"
+                              >
+                                {" = ______"}
+                              </span>
                             </li>
                           ))}
                         </ul>
