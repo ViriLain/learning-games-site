@@ -1,0 +1,171 @@
+@media print {
+  @page {
+    margin: 0.5in;
+  }
+
+  :root {
+    --ink: #000;
+    --paper: #fff;
+    --paper-bright: #fff;
+  }
+
+  html,
+  body {
+    min-width: 0;
+    color: #000;
+    background: #fff !important;
+  }
+
+  .site-header-band,
+  .back-link,
+  .site-footer,
+  .worksheet-controls,
+  .generator-configurator,
+  .generator-screen > [role="status"] {
+    display: none !important;
+  }
+
+  .generator-main {
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+
+  .generator-screen,
+  .worksheet-view,
+  .printable-puzzles,
+  .answer-key {
+    display: block;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .worksheet-heading {
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto 0.2in;
+    color: #000;
+  }
+
+  .worksheet-heading .eyebrow,
+  .answer-key .eyebrow {
+    display: none;
+  }
+
+  .worksheet-heading h1 {
+    font-size: 20pt;
+    letter-spacing: 0;
+  }
+
+  .worksheet-heading > p:last-child {
+    margin-top: 4pt;
+    font-size: 9pt;
+  }
+
+  .worksheet-layout,
+  .worksheet-page-group {
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .worksheet-page-group {
+    break-inside: avoid;
+  }
+
+  .worksheet-page-group + .worksheet-page-group {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .worksheet-page-group:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .worksheet-page-grid {
+    grid-template-columns: repeat(var(--worksheet-columns), minmax(0, 1fr));
+    gap: 0.28in var(--worksheet-gutter);
+  }
+
+  .worksheet-puzzle,
+  .puzzle-table,
+  .symbol-grid-palette,
+  .answer-puzzle {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .worksheet-puzzle h2 {
+    margin-bottom: 6pt;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  .puzzle-cell,
+  .answer-puzzle th,
+  .answer-puzzle td {
+    border-color: #000 !important;
+  }
+
+  .puzzle-cell {
+    width: var(--worksheet-cell-size);
+    height: var(--worksheet-cell-size);
+    border-width: 1.5pt;
+  }
+
+  .puzzle-hint,
+  .puzzle-hint-corner,
+  .symbol-mark,
+  .kenken-cage-label {
+    color: #000 !important;
+  }
+
+  .puzzle-hint--row,
+  .puzzle-hint--column,
+  .puzzle-hint-corner,
+  .kenken-table,
+  .kenken-table .cage-top,
+  .kenken-table .cage-right,
+  .kenken-table .cage-bottom,
+  .kenken-table .cage-left {
+    border-color: #000;
+  }
+
+  .symbol-grid-palette {
+    margin-top: 7pt;
+  }
+
+  .answer-key,
+  .answer-key--screen-hidden {
+    display: block !important;
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .answer-key__heading h2 {
+    margin: 0 0 12pt;
+    font-size: 18pt;
+  }
+
+  .answer-key__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.2in;
+    margin-top: 0;
+  }
+
+  .answer-puzzle {
+    padding: 8pt;
+    border: 1.5pt solid #000;
+    background: #fff;
+  }
+}

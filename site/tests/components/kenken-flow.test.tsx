@@ -166,13 +166,17 @@ describe("KenKen generator flow", () => {
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Puzzle batch generated" }),
+      await screen.findByRole("heading", { name: "KenKen worksheet" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("2 puzzles generated")).toBeInTheDocument();
-    expect(screen.getByText("No answer key requested")).toBeInTheDocument();
     expect(
-      screen.getByText(/printable worksheet layout will be added in Task 15/i),
+      screen.getAllByRole("table", { name: /KenKen puzzle \d/ }),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText("This worksheet has no answer key."),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Generate worksheet" }),
+    ).not.toBeInTheDocument();
     expect(randomFactory).toHaveBeenCalledTimes(1);
     expect(generatePuzzle).toHaveBeenCalledTimes(2);
     for (const [settings, random] of generatePuzzle.mock.calls) {
@@ -211,13 +215,15 @@ describe("KenKen generator flow", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: "Puzzle batch generated" }),
+      screen.getByRole("heading", { name: "KenKen worksheet" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(announcer).toHaveTextContent(
       "Puzzle batch generated. 1 puzzle generated. Answer-key preference saved.",
     );
-    expect(screen.getByText("Answer-key preference saved")).toBeInTheDocument();
+    expect(
+      screen.getByText("Answer key included for printing."),
+    ).toBeInTheDocument();
   });
 
   it("locks a typed failure, retries the captured request, then unlocks for adjustment", async () => {
@@ -290,7 +296,7 @@ describe("KenKen generator flow", () => {
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Puzzle batch generated" }),
+      await screen.findByRole("heading", { name: "KenKen worksheet" }),
     ).toBeInTheDocument();
     expect(generatePuzzle).toHaveBeenCalledTimes(3);
     expect(generatePuzzle.mock.calls[2][0]).toEqual<KenKenGenerationSettings>({
@@ -307,12 +313,12 @@ describe("KenKen generator flow", () => {
     await user.click(screen.getByRole("radio", { name: /^Medium/ }));
     await user.click(screen.getByRole("radio", { name: "4" }));
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
-    await screen.findByRole("heading", { name: "Puzzle batch generated" });
+    await screen.findByRole("heading", { name: "KenKen worksheet" });
 
-    await user.click(screen.getByRole("button", { name: "Make another worksheet" }));
+    await user.click(screen.getByRole("button", { name: "New worksheet" }));
 
     expect(
-      screen.queryByRole("heading", { name: "Puzzle batch generated" }),
+      screen.queryByRole("heading", { name: "KenKen worksheet" }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /^Medium/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: "4" })).toBeChecked();
