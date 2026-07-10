@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Puzzle generation benchmark</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          monospace;
+      }
+
+      body {
+        margin: 0;
+        padding: 2rem;
+      }
+
+      #benchmark-results {
+        display: block;
+        max-width: 80rem;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Puzzle generation benchmark</h1>
+    <p>
+      This production build runs automatically. Keep this tab in the foreground.
+    </p>
+    <pre id="benchmark-results" data-status="running">{"status":"running"}</pre>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
