@@ -1,0 +1,324 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ErrorInfo, ReactNode } from "react";
+import { Component } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SYMBOL_GRID_PRESETS } from "../../lib/puzzles/symbol-grid/config";
+import type {
+  SymbolGridGenerationResult,
+  SymbolGridGenerationSettings,
+  SymbolGridPuzzle,
+} from "../../lib/puzzles/symbol-grid/types";
+import {
+  createSeededRandom,
+  type RandomSource,
+} from "../../lib/puzzles/random";
+import SymbolGridPage from "../../app/symbol-grid/page";
+import {
+  SymbolGridScreen,
+  type SymbolGridScreenProps,
+} from "../../app/symbol-grid/symbol-grid-screen";
+
+const PUZZLE: SymbolGridPuzzle = {
+  grid: [
+    [0, 1],
+    [1, 0],
+  ],
+  symbolValues: [2, 3],
+  hints: [
+    { axis: "row", index: 0, total: 5 },
+    { axis: "row", index: 1, total: 5 },
+  ],
+  numSymbols: 2,
+  valueMin: 1,
+  valueMax: 5,
+};
+
+function successfulResult(): SymbolGridGenerationResult {
+  return { ok: true, value: PUZZLE };
+}
+
+function renderScreen(
+  overrides: Partial<SymbolGridScreenProps> = {},
+) {
+  const generatePuzzle = vi.fn(
+    (
+      settings: SymbolGridGenerationSettings,
+      random: RandomSource,
+    ) => {
+      void settings;
+      void random;
+      return successfulResult();
+    },
+  );
+  const randomFactory = vi.fn(() => createSeededRandom(42));
+
+  render(
+    <SymbolGridScreen
+      generatePuzzle={generatePuzzle}
+      randomFactory={randomFactory}
+      {...overrides}
+    />,
+  );
+
+  return { generatePuzzle, randomFactory };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("Symbol Grid route", () => {
+  it("uses the classroom shell and a semantic generator heading", () => {
+    render(<SymbolGridPage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Make a Symbol Grid" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip to main content" }),
+    ).toHaveAttribute("href", "#main-content");
+    expect(
+      screen.getByRole("link", { name: /puzzle worksheets home/i }),
+    ).toHaveAttribute("href", "/");
+  });
+});
+
+describe("Symbol Grid generator flow", () => {
+  it("offers every preset, Custom settings, worksheet counts, and an answer-key choice", () => {
+    renderScreen();
+
+    const difficulty = screen.getByRole("group", { name: "Difficulty" });
+    for (const name of ["Easy", "Medium", "Hard", "Expert", "Custom"]) {
+      expect(difficulty).toContainElement(
+        screen.getByRole("radio", { name: new RegExp(`^${name}`) }),
+      );
+    }
+
+    const puzzleCount = screen.getByRole("group", {
+      name: "Puzzles per worksheet",
+    });
+    for (const count of ["1", "2", "4"]) {
+      expect(puzzleCount).toContainElement(
+        screen.getByRole("radio", { name: count }),
+      );
+    }
+
+    expect(
+      screen.getByRole("checkbox", { name: "Include answer key" }),
+    ).toBeChecked();
+  });
+
+  it("generates a preset batch locally and shows the answer-key choice", async () => {
+    const user = userEvent.setup();
+    const { generatePuzzle, randomFactory } = renderScreen();
+
+    await user.click(screen.getByRole("radio", { name: /^Hard/ }));
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Include answer key" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Worksheet ready" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 puzzles generated")).toBeInTheDocument();
+    expect(screen.getByText("Answer key not included")).toBeInTheDocument();
+    expect(randomFactory).toHaveBeenCalledTimes(1);
+    expect(generatePuzzle).toHaveBeenCalledTimes(2);
+    for (const [settings] of generatePuzzle.mock.calls) {
+      expect(settings).toEqual<SymbolGridGenerationSettings>({
+        gridSize: SYMBOL_GRID_PRESETS.Hard.gridSize,
+        numSymbols: SYMBOL_GRID_PRESETS.Hard.numSymbols,
+        valueMin: SYMBOL_GRID_PRESETS.Hard.valueMin,
+        valueMax: SYMBOL_GRID_PRESETS.Hard.valueMax,
+        distinctValues: SYMBOL_GRID_PRESETS.Hard.distinctValues,
+        hintFraction: SYMBOL_GRID_PRESETS.Hard.hintFraction,
+      });
+    }
+  });
+
+  it("accepts supported Custom settings through shared validation", async () => {
+    const user = userEvent.setup();
+    const { generatePuzzle } = renderScreen();
+
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    await user.clear(screen.getByRole("spinbutton", { name: "Grid size" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Grid size" }), "6");
+    await user.clear(screen.getByRole("spinbutton", { name: "Symbols" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Symbols" }), "8");
+    await user.clear(screen.getByRole("spinbutton", { name: "Minimum value" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Minimum value" }), "3");
+    await user.clear(screen.getByRole("spinbutton", { name: "Maximum value" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Maximum value" }), "20");
+    await user.clear(screen.getByRole("spinbutton", { name: "Hint fraction" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Hint fraction" }), "0.5");
+    await user.click(screen.getByRole("radio", { name: "4" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Worksheet ready" }),
+    ).toBeInTheDocument();
+    expect(generatePuzzle).toHaveBeenCalledTimes(4);
+    expect(generatePuzzle.mock.calls[0][0]).toEqual<SymbolGridGenerationSettings>({
+      gridSize: 6,
+      numSymbols: 8,
+      valueMin: 3,
+      valueMax: 20,
+      distinctValues: true,
+      hintFraction: 0.5,
+    });
+  });
+
+  it("associates shared structured validation errors with their fields", async () => {
+    const user = userEvent.setup();
+    const { generatePuzzle } = renderScreen();
+
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    const gridSize = screen.getByRole("spinbutton", { name: "Grid size" });
+    await user.clear(gridSize);
+    await user.type(gridSize, "9");
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    const error = screen.getByText("Grid size must be an integer from 2 to 8.");
+    expect(error).toHaveAttribute("id", "gridSize-error");
+    expect(gridSize).toHaveAttribute("aria-invalid", "true");
+    expect(gridSize).toHaveAttribute("aria-describedby", "gridSize-error");
+    expect(generatePuzzle).not.toHaveBeenCalled();
+  });
+
+  it("makes the generating state observable before synchronous local work", async () => {
+    vi.useFakeTimers();
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sharpening pencils and building your puzzle",
+    );
+
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Worksheet ready" }),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves settings and retries an expected generation exhaustion", async () => {
+    const user = userEvent.setup();
+    const exhausted: SymbolGridGenerationResult = {
+      ok: false,
+      error: {
+        code: "retry_exhausted",
+        attempts: 100,
+        message: "Failed to generate a solvable Symbol Grid after 100 attempts.",
+      },
+    };
+    const generatePuzzle = vi
+      .fn<
+        (
+          settings: SymbolGridGenerationSettings,
+          random: RandomSource,
+        ) => SymbolGridGenerationResult
+      >()
+      .mockReturnValueOnce(exhausted)
+      .mockReturnValue(successfulResult());
+    renderScreen({ generatePuzzle });
+
+    await user.click(screen.getByRole("radio", { name: /^Expert/ }));
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Puzzle needs another try" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Expert/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Try same settings" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Worksheet ready" }),
+    ).toBeInTheDocument();
+    expect(generatePuzzle).toHaveBeenCalledTimes(3);
+    for (const [settings] of generatePuzzle.mock.calls) {
+      expect(settings).toEqual<SymbolGridGenerationSettings>({
+        gridSize: SYMBOL_GRID_PRESETS.Expert.gridSize,
+        numSymbols: SYMBOL_GRID_PRESETS.Expert.numSymbols,
+        valueMin: SYMBOL_GRID_PRESETS.Expert.valueMin,
+        valueMax: SYMBOL_GRID_PRESETS.Expert.valueMax,
+        distinctValues: SYMBOL_GRID_PRESETS.Expert.distinctValues,
+        hintFraction: SYMBOL_GRID_PRESETS.Expert.hintFraction,
+      });
+    }
+  });
+
+  it("starts a new worksheet without clearing the selected settings", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByRole("radio", { name: /^Medium/ }));
+    await user.click(screen.getByRole("radio", { name: "4" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+    await screen.findByRole("heading", { name: "Worksheet ready" });
+
+    await user.click(screen.getByRole("button", { name: "Make another worksheet" }));
+
+    expect(screen.queryByRole("heading", { name: "Worksheet ready" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Medium/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "4" })).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Generate worksheet" }),
+    ).toBeEnabled();
+  });
+
+  it("lets unexpected defects reach an error boundary without changing identity", async () => {
+    const defect = new Error("broken generator invariant");
+    const onCaught = vi.fn();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    render(
+      <TestErrorBoundary onCaught={onCaught}>
+        <SymbolGridScreen
+          generatePuzzle={() => {
+            throw defect;
+          }}
+          randomFactory={() => createSeededRandom(42)}
+        />
+      </TestErrorBoundary>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    await waitFor(() => expect(onCaught).toHaveBeenCalled());
+    expect(onCaught.mock.calls[0][0]).toBe(defect);
+    expect(screen.getByRole("alert")).toHaveTextContent("Route error boundary");
+  });
+});
+
+class TestErrorBoundary extends Component<
+  Readonly<{ children: ReactNode; onCaught: (error: Error, info: ErrorInfo) => void }>,
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    this.props.onCaught(error, info);
+  }
+
+  render() {
+    return this.state.failed ? <p role="alert">Route error boundary</p> : this.props.children;
+  }
+}
