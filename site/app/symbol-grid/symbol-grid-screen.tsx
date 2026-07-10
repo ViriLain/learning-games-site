@@ -8,51 +8,37 @@ import {
 } from "../../components/generator/symbol-grid-form";
 import { useWorksheetGenerator } from "../../components/generator/use-worksheet-generator";
 import { SymbolGridWorksheet } from "../../components/worksheet/symbol-grid-worksheet";
-import type { RandomSource } from "../../lib/puzzles/random";
-import { createProductionRandom } from "../../lib/puzzles/random";
 import type { Result } from "../../lib/puzzles/result";
-import { generateSymbolGrid } from "../../lib/puzzles/symbol-grid/generate";
+import { generateSymbolGridBatchInWorker } from "../../lib/puzzles/worker/batch";
 import type {
   SymbolGridGenerationFailure,
-  SymbolGridGenerationResult,
-  SymbolGridGenerationSettings,
   SymbolGridPuzzle,
 } from "../../lib/puzzles/symbol-grid/types";
 
-type GeneratePuzzle = (
-  settings: SymbolGridGenerationSettings,
-  random: RandomSource,
-) => SymbolGridGenerationResult;
+type GenerateBatch = (
+  request: SymbolGridWorksheetRequest,
+) =>
+  | Result<readonly SymbolGridPuzzle[], SymbolGridGenerationFailure>
+  | Promise<Result<readonly SymbolGridPuzzle[], SymbolGridGenerationFailure>>;
 
 export interface SymbolGridScreenProps {
-  readonly generatePuzzle?: GeneratePuzzle;
-  readonly randomFactory?: () => RandomSource;
+  readonly generateBatch?: GenerateBatch;
 }
 
 export function SymbolGridScreen({
-  generatePuzzle = generateSymbolGrid,
-  randomFactory = createProductionRandom,
+  generateBatch,
 }: SymbolGridScreenProps = {}) {
-  const generateBatch = useCallback(
-    (
-      request: SymbolGridWorksheetRequest,
-    ): Result<readonly SymbolGridPuzzle[], SymbolGridGenerationFailure> => {
-      const random = randomFactory();
-      const puzzles: SymbolGridPuzzle[] = [];
-
-      for (let index = 0; index < request.worksheetCount; index += 1) {
-        const result = generatePuzzle(request.generationSettings, random);
-        if (!result.ok) {
-          return result;
-        }
-        puzzles.push(result.value);
-      }
-
-      return { ok: true, value: puzzles };
-    },
-    [generatePuzzle, randomFactory],
+  const generateWithWorker = useCallback(
+    (request: SymbolGridWorksheetRequest) =>
+      generateSymbolGridBatchInWorker(
+        request.generationSettings,
+        request.worksheetCount,
+      ),
+    [],
   );
-  const generator = useWorksheetGenerator({ generate: generateBatch });
+  const generator = useWorksheetGenerator({
+    generate: generateBatch ?? generateWithWorker,
+  });
   const formDisabled = generator.state.status !== "configuring";
   const announcement =
     generator.state.status === "generating"

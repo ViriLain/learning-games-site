@@ -27,7 +27,9 @@ export type WorksheetGeneratorState<Settings, Worksheet, Failure> =
 interface UseWorksheetGeneratorOptions<Settings, Worksheet, Failure> {
   readonly generate: (
     settings: Settings,
-  ) => Result<readonly Worksheet[], Failure>;
+  ) =>
+    | Result<readonly Worksheet[], Failure>
+    | Promise<Result<readonly Worksheet[], Failure>>;
 }
 
 export function useWorksheetGenerator<Settings, Worksheet, Failure>({
@@ -48,30 +50,32 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
     let cancelled = false;
     const settings = state.settings;
     const task = globalThis.setTimeout(() => {
-      try {
-        const result = generate(settings);
-        if (cancelled) {
-          return;
-        }
+      void Promise.resolve()
+        .then(() => generate(settings))
+        .then((result) => {
+          if (cancelled) {
+            return;
+          }
 
-        setState(
-          result.ok
-            ? {
-                status: "ready",
-                settings,
-                worksheets: result.value,
-              }
-            : {
-                status: "failed",
-                settings,
-                error: result.error,
-              },
-        );
-      } catch (error) {
-        if (!cancelled) {
-          setUnexpectedFailure({ value: error });
-        }
-      }
+          setState(
+            result.ok
+              ? {
+                  status: "ready",
+                  settings,
+                  worksheets: result.value,
+                }
+              : {
+                  status: "failed",
+                  settings,
+                  error: result.error,
+                },
+          );
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) {
+            setUnexpectedFailure({ value: error });
+          }
+        });
     }, 0);
 
     return () => {

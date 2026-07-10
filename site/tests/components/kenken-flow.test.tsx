@@ -23,16 +23,11 @@ import {
   KENKEN_PRESETS,
 } from "../../lib/puzzles/kenken/config";
 import type {
-  KenKenGenerationSettings,
   KenKenPuzzle,
 } from "../../lib/puzzles/kenken/types";
 import type {
   KenKenGenerationResult,
 } from "../../lib/puzzles/kenken/generate";
-import {
-  createSeededRandom,
-  type RandomSource,
-} from "../../lib/puzzles/random";
 
 const PUZZLE: KenKenPuzzle = {
   size: 3,
@@ -54,29 +49,20 @@ const PUZZLE: KenKenPuzzle = {
   ],
 };
 
-function successfulResult(): KenKenGenerationResult {
-  return { ok: true, value: PUZZLE };
-}
-
 function renderScreen(overrides: Partial<KenKenScreenProps> = {}) {
-  const generatePuzzle = vi.fn(
-    (settings: KenKenGenerationSettings, random: RandomSource) => {
-      void settings;
-      void random;
-      return successfulResult();
-    },
-  );
-  const randomFactory = vi.fn(() => createSeededRandom(42));
+  const generateBatch = vi.fn((request: { worksheetCount: number }) => ({
+    ok: true as const,
+    value: Array.from({ length: request.worksheetCount }, () => PUZZLE),
+  }));
 
   render(
     <KenKenScreen
-      generatePuzzle={generatePuzzle}
-      randomFactory={randomFactory}
+      generateBatch={generateBatch}
       {...overrides}
     />,
   );
 
-  return { generatePuzzle, randomFactory };
+  return { generateBatch };
 }
 
 afterEach(() => {
@@ -109,6 +95,34 @@ describe("KenKen route", () => {
 });
 
 describe("KenKen generator flow", () => {
+  it("delegates the full worksheet batch to the asynchronous generation boundary", async () => {
+    const user = userEvent.setup();
+    const generateBatch = vi.fn(async () => ({
+      ok: true as const,
+      value: [PUZZLE, PUZZLE] as const,
+    }));
+
+    render(<KenKenScreen generateBatch={generateBatch} />);
+    await user.click(screen.getByRole("radio", { name: /^Hard/ }));
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "KenKen worksheet" }),
+    ).toBeInTheDocument();
+    expect(generateBatch).toHaveBeenCalledOnce();
+    expect(generateBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generationSettings: expect.objectContaining({
+          size: KENKEN_PRESETS.Hard.size,
+          maxCageSize: KENKEN_PRESETS.Hard.maxCageSize,
+          allowedOperations: KENKEN_PRESETS.Hard.allowedOperations,
+        }),
+        worksheetCount: 2,
+      }),
+    );
+  });
+
   it("offers every preset, worksheet count, and answer-key choice without Custom settings", () => {
     renderScreen();
 
@@ -154,9 +168,9 @@ describe("KenKen generator flow", () => {
     ).toHaveTextContent("Add solutions after the puzzles.");
   });
 
-  it("generates a preset batch locally with one random source and honest interim copy", async () => {
+  it("renders a generated preset batch with honest interim copy", async () => {
     const user = userEvent.setup();
-    const { generatePuzzle, randomFactory } = renderScreen();
+    const { generateBatch } = renderScreen();
 
     await user.click(screen.getByRole("radio", { name: /^Hard/ }));
     await user.click(screen.getByRole("radio", { name: "2" }));
@@ -177,19 +191,20 @@ describe("KenKen generator flow", () => {
     expect(
       screen.queryByRole("button", { name: "Generate worksheet" }),
     ).not.toBeInTheDocument();
-    expect(randomFactory).toHaveBeenCalledTimes(1);
-    expect(generatePuzzle).toHaveBeenCalledTimes(2);
-    for (const [settings, random] of generatePuzzle.mock.calls) {
-      expect(settings).toEqual<KenKenGenerationSettings>({
+    expect(generateBatch).toHaveBeenCalledOnce();
+    expect(generateBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generationSettings: {
         size: KENKEN_PRESETS.Hard.size,
         maxCageSize: KENKEN_PRESETS.Hard.maxCageSize,
         allowedOperations: KENKEN_PRESETS.Hard.allowedOperations,
-      });
-      expect(random).toBe(generatePuzzle.mock.calls[0][1]);
-    }
+        },
+        worksheetCount: 2,
+      }),
+    );
   });
 
-  it("makes the generating state observable before synchronous local work", async () => {
+  it("makes the generating state observable while the batch is pending", async () => {
     vi.useFakeTimers();
     renderScreen();
 
@@ -237,17 +252,12 @@ describe("KenKen generator flow", () => {
         message: "Failed to generate a unique KenKen puzzle after 50 attempts.",
       },
     };
-    const generatePuzzle = vi
-      .fn<
-        (
-          settings: KenKenGenerationSettings,
-          random: RandomSource,
-        ) => KenKenGenerationResult
-      >()
-      .mockReturnValueOnce(exhausted)
-      .mockReturnValueOnce(exhausted)
-      .mockReturnValue(successfulResult());
-    renderScreen({ generatePuzzle });
+    const generateBatch = vi
+      .fn()
+      .mockResolvedValueOnce(exhausted)
+      .mockResolvedValueOnce(exhausted)
+      .mockResolvedValue({ ok: true, value: [PUZZLE] });
+    renderScreen({ generateBatch });
 
     await user.click(screen.getByRole("radio", { name: /^Expert/ }));
     await user.click(screen.getByRole("radio", { name: "2" }));
@@ -275,9 +285,9 @@ describe("KenKen generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Puzzle needs another try" }),
     ).toBeInTheDocument();
-    expect(generatePuzzle).toHaveBeenCalledTimes(2);
-    for (const [settings] of generatePuzzle.mock.calls) {
-      expect(settings).toEqual<KenKenGenerationSettings>({
+    expect(generateBatch).toHaveBeenCalledTimes(2);
+    for (const [request] of generateBatch.mock.calls) {
+      expect(request.generationSettings).toEqual({
         size: KENKEN_PRESETS.Expert.size,
         maxCageSize: KENKEN_PRESETS.Expert.maxCageSize,
         allowedOperations: KENKEN_PRESETS.Expert.allowedOperations,
@@ -298,12 +308,16 @@ describe("KenKen generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "KenKen worksheet" }),
     ).toBeInTheDocument();
-    expect(generatePuzzle).toHaveBeenCalledTimes(3);
-    expect(generatePuzzle.mock.calls[2][0]).toEqual<KenKenGenerationSettings>({
-      size: KENKEN_PRESETS.Medium.size,
-      maxCageSize: KENKEN_PRESETS.Medium.maxCageSize,
-      allowedOperations: KENKEN_PRESETS.Medium.allowedOperations,
-    });
+    expect(generateBatch).toHaveBeenCalledTimes(3);
+    expect(generateBatch.mock.calls[2][0]).toEqual(
+      expect.objectContaining({
+        generationSettings: {
+          size: KENKEN_PRESETS.Medium.size,
+          maxCageSize: KENKEN_PRESETS.Medium.maxCageSize,
+          allowedOperations: KENKEN_PRESETS.Medium.allowedOperations,
+        },
+      }),
+    );
   });
 
   it("starts a new worksheet without clearing the selected settings", async () => {
@@ -335,10 +349,9 @@ describe("KenKen generator flow", () => {
     render(
       <TestErrorBoundary onCaught={onCaught}>
         <KenKenScreen
-          generatePuzzle={() => {
+          generateBatch={() => {
             throw defect;
           }}
-          randomFactory={() => createSeededRandom(42)}
         />
       </TestErrorBoundary>,
     );

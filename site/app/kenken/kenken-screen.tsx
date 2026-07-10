@@ -9,54 +9,38 @@ import {
 import { useWorksheetGenerator } from "../../components/generator/use-worksheet-generator";
 import { KenKenWorksheet } from "../../components/worksheet/kenken-worksheet";
 import {
-  generateKenKen,
   type KenKenGenerationFailure,
-  type KenKenGenerationResult,
 } from "../../lib/puzzles/kenken/generate";
 import type {
-  KenKenGenerationSettings,
   KenKenPuzzle,
 } from "../../lib/puzzles/kenken/types";
-import {
-  createProductionRandom,
-  type RandomSource,
-} from "../../lib/puzzles/random";
 import type { Result } from "../../lib/puzzles/result";
+import { generateKenKenBatchInWorker } from "../../lib/puzzles/worker/batch";
 
-type GeneratePuzzle = (
-  settings: KenKenGenerationSettings,
-  random: RandomSource,
-) => KenKenGenerationResult;
+type GenerateBatch = (
+  request: KenKenWorksheetRequest,
+) =>
+  | Result<readonly KenKenPuzzle[], KenKenGenerationFailure>
+  | Promise<Result<readonly KenKenPuzzle[], KenKenGenerationFailure>>;
 
 export interface KenKenScreenProps {
-  readonly generatePuzzle?: GeneratePuzzle;
-  readonly randomFactory?: () => RandomSource;
+  readonly generateBatch?: GenerateBatch;
 }
 
 export function KenKenScreen({
-  generatePuzzle = generateKenKen,
-  randomFactory = createProductionRandom,
+  generateBatch,
 }: KenKenScreenProps = {}) {
-  const generateBatch = useCallback(
-    (
-      request: KenKenWorksheetRequest,
-    ): Result<readonly KenKenPuzzle[], KenKenGenerationFailure> => {
-      const random = randomFactory();
-      const puzzles: KenKenPuzzle[] = [];
-
-      for (let index = 0; index < request.worksheetCount; index += 1) {
-        const result = generatePuzzle(request.generationSettings, random);
-        if (!result.ok) {
-          return result;
-        }
-        puzzles.push(result.value);
-      }
-
-      return { ok: true, value: puzzles };
-    },
-    [generatePuzzle, randomFactory],
+  const generateWithWorker = useCallback(
+    (request: KenKenWorksheetRequest) =>
+      generateKenKenBatchInWorker(
+        request.generationSettings,
+        request.worksheetCount,
+      ),
+    [],
   );
-  const generator = useWorksheetGenerator({ generate: generateBatch });
+  const generator = useWorksheetGenerator({
+    generate: generateBatch ?? generateWithWorker,
+  });
   const formDisabled = generator.state.status !== "configuring";
   const announcement =
     generator.state.status === "generating"

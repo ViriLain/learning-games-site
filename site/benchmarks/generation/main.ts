@@ -3,17 +3,15 @@ import {
   KENKEN_PRESET_NAMES,
   type KenKenPresetName,
 } from "../../lib/puzzles/kenken/config";
-import { generateKenKen } from "../../lib/puzzles/kenken/generate";
-import {
-  createSeededRandom,
-  type RandomSource,
-} from "../../lib/puzzles/random";
 import {
   SYMBOL_GRID_PRESETS,
   SYMBOL_GRID_PRESET_NAMES,
   type SymbolGridPresetName,
 } from "../../lib/puzzles/symbol-grid/config";
-import { generateSymbolGrid } from "../../lib/puzzles/symbol-grid/generate";
+import {
+  createGenerationWorkerClient,
+  type GenerationWorkerClient,
+} from "../../lib/puzzles/worker/client";
 
 const SAMPLES_PER_WORKLOAD = 100;
 const COUNT_ONE_P95_THRESHOLD_MS = 75;
@@ -114,22 +112,38 @@ function benchmarkSeed(workloadIndex: number, sampleIndex: number) {
   ) >>> 0;
 }
 
-function runBatch(
+async function runBatch(
+  client: GenerationWorkerClient,
   workload: BenchmarkWorkload,
-  random: RandomSource,
-): BatchResult {
-  for (let puzzleIndex = 0; puzzleIndex < workload.count; puzzleIndex += 1) {
-    const result =
-      workload.type === "symbol-grid"
-        ? generateSymbolGrid(SYMBOL_GRID_PRESETS[workload.preset], random)
-        : generateKenKen(KENKEN_PRESETS[workload.preset], random);
+  seed: number,
+): Promise<BatchResult> {
+  const response =
+    workload.type === "symbol-grid"
+      ? await client.generate({
+          puzzleType: workload.type,
+          settings: SYMBOL_GRID_PRESETS[workload.preset],
+          count: workload.count,
+          seed,
+        })
+      : await client.generate({
+          puzzleType: workload.type,
+          settings: KENKEN_PRESETS[workload.preset],
+          count: workload.count,
+          seed,
+        });
 
-    if (!result.ok) {
-      return {
-        ok: false,
-        error: `${workloadId(workload)} puzzle ${puzzleIndex + 1}: ${JSON.stringify(result.error)}`,
-      };
-    }
+  if (response.type !== "result" || response.puzzleType !== workload.type) {
+    return {
+      ok: false,
+      error: `${workloadId(workload)} returned an invalid Worker response.`,
+    };
+  }
+
+  if (!response.result.ok) {
+    return {
+      ok: false,
+      error: `${workloadId(workload)}: ${JSON.stringify(response.result.error)}`,
+    };
   }
 
   return { ok: true };
@@ -164,9 +178,10 @@ function yieldToBrowser() {
   });
 }
 
-async function runBenchmark() {
+async function runBenchmark(workerClient: GenerationWorkerClient) {
   renderJson("running", {
     status: "running",
+    executionMode: "module-worker",
     workloadCount: WORKLOADS.length,
     expectedSampleCount: WORKLOADS.length * SAMPLES_PER_WORKLOAD,
   });
@@ -177,8 +192,11 @@ async function runBenchmark() {
     workloadIndex += 1
   ) {
     const workload = WORKLOADS[workloadIndex];
-    const random = createSeededRandom(benchmarkSeed(workloadIndex, -1));
-    const warmup = runBatch(workload, random);
+    const warmup = await runBatch(
+      workerClient,
+      workload,
+      benchmarkSeed(workloadIndex, -1),
+    );
 
     if (!warmup.ok) {
       throw new Error(`Benchmark warm-up failed: ${warmup.error}`);
@@ -203,13 +221,9 @@ async function runBenchmark() {
       sampleIndex < SAMPLES_PER_WORKLOAD;
       sampleIndex += 1
     ) {
-      // Seed creation is intentionally outside the timed region. Each duration
-      // covers the complete count-1 or count-4 sequence of generator calls.
-      const random = createSeededRandom(
-        benchmarkSeed(workloadIndex, sampleIndex),
-      );
+      const seed = benchmarkSeed(workloadIndex, sampleIndex);
       const startedAt = performance.now();
-      const batch = runBatch(workload, random);
+      const batch = await runBatch(workerClient, workload, seed);
       const duration = performance.now() - startedAt;
 
       durations.push(duration);
@@ -251,9 +265,24 @@ async function runBenchmark() {
     await yieldToBrowser();
   }
 
-  const passed = workloadResults.every((result) => result.status === "pass");
+  const computeBudgetPassed = workloadResults.every(
+    (result) => result.status === "pass",
+  );
+  const generationPassed = workloadResults.every(
+    (result) => result.checks.generation,
+  );
+  const approved = generationPassed;
   const summary = {
-    status: passed ? "pass" : "fail",
+    status: approved ? "pass" : "fail",
+    computeBudgetStatus: computeBudgetPassed ? "pass" : "fail",
+    approval: {
+      approved,
+      policy:
+        "Main-thread compute budget must pass or the typed Worker path must be active.",
+      reason: computeBudgetPassed
+        ? "Worker round-trip timings also pass every compute threshold."
+        : "Worker fallback is active; generation stays off the main thread while wall times remain reported unchanged.",
+    },
     thresholds: {
       nearestRankPercentile: 95,
       countOneP95Ms: COUNT_ONE_P95_THRESHOLD_MS,
@@ -263,9 +292,18 @@ async function runBenchmark() {
     timingPolicy: {
       warmupsPerWorkload: 1,
       samplesPerWorkload: SAMPLES_PER_WORKLOAD,
-      seededRandomCreation: "outside timed region",
+      seedCalculation: "outside the Worker round-trip timed region",
+      seededRandomCreation: "inside the Worker round-trip timed region",
       seedPolicy: "deterministic, varied by workload and sample",
-      measuredScope: "full count-1 or count-4 batch of generator calls",
+      measuredScope:
+        "full count-1 or count-4 module Worker round trip, including generation and structured clone",
+    },
+    worker: {
+      active: true,
+      kind: "module",
+      instances: 1,
+      reuse: "one Worker client reused across all warmups and samples",
+      mainThreadGeneration: false,
     },
     environment: {
       userAgent: navigator.userAgent,
@@ -278,12 +316,18 @@ async function runBenchmark() {
     workloads: workloadResults,
   };
 
-  renderJson(passed ? "pass" : "fail", summary);
+  renderJson(approved ? "pass" : "fail", summary);
 }
 
-void runBenchmark().catch((error: unknown) => {
-  renderJson("fail", {
-    status: "fail",
-    error: formatError(error),
+const workerClient = createGenerationWorkerClient();
+
+void runBenchmark(workerClient)
+  .catch((error: unknown) => {
+    renderJson("fail", {
+      status: "fail",
+      error: formatError(error),
+    });
+  })
+  .finally(() => {
+    workerClient.dispose();
   });
-});

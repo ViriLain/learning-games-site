@@ -78,7 +78,7 @@ export function createSeededRandom(seed: number): RandomSource {
   return random;
 }
 
-export function createProductionRandom(): RandomSource {
+export function createProductionSeed(): number {
   const crypto = globalThis.crypto;
 
   if (!crypto || typeof crypto.getRandomValues !== "function") {
@@ -86,6 +86,9 @@ export function createProductionRandom(): RandomSource {
   }
 
   // Crypto protects seed selection; the resulting puzzle PRNG is not cryptographic.
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  return createSeededRandom(seed);
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+export function createProductionRandom(): RandomSource {
+  return createSeededRandom(createProductionSeed());
 }

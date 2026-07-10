@@ -9,13 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SYMBOL_GRID_PRESETS } from "../../lib/puzzles/symbol-grid/config";
 import type {
   SymbolGridGenerationResult,
-  SymbolGridGenerationSettings,
   SymbolGridPuzzle,
 } from "../../lib/puzzles/symbol-grid/types";
-import {
-  createSeededRandom,
-  type RandomSource,
-} from "../../lib/puzzles/random";
 import SymbolGridPage, {
   metadata as symbolGridMetadata,
 } from "../../app/symbol-grid/page";
@@ -39,34 +34,22 @@ const PUZZLE: SymbolGridPuzzle = {
   valueMax: 5,
 };
 
-function successfulResult(): SymbolGridGenerationResult {
-  return { ok: true, value: PUZZLE };
-}
-
 function renderScreen(
   overrides: Partial<SymbolGridScreenProps> = {},
 ) {
-  const generatePuzzle = vi.fn(
-    (
-      settings: SymbolGridGenerationSettings,
-      random: RandomSource,
-    ) => {
-      void settings;
-      void random;
-      return successfulResult();
-    },
-  );
-  const randomFactory = vi.fn(() => createSeededRandom(42));
+  const generateBatch = vi.fn((request: { worksheetCount: number }) => ({
+    ok: true as const,
+    value: Array.from({ length: request.worksheetCount }, () => PUZZLE),
+  }));
 
   render(
     <SymbolGridScreen
-      generatePuzzle={generatePuzzle}
-      randomFactory={randomFactory}
+      generateBatch={generateBatch}
       {...overrides}
     />,
   );
 
-  return { generatePuzzle, randomFactory };
+  return { generateBatch };
 }
 
 afterEach(() => {
@@ -99,6 +82,37 @@ describe("Symbol Grid route", () => {
 });
 
 describe("Symbol Grid generator flow", () => {
+  it("delegates the full worksheet batch to the asynchronous generation boundary", async () => {
+    const user = userEvent.setup();
+    const generateBatch = vi.fn(async () => ({
+      ok: true as const,
+      value: [PUZZLE, PUZZLE] as const,
+    }));
+
+    render(<SymbolGridScreen generateBatch={generateBatch} />);
+    await user.click(screen.getByRole("radio", { name: /^Hard/ }));
+    await user.click(screen.getByRole("radio", { name: "2" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Symbol Grid worksheet" }),
+    ).toBeInTheDocument();
+    expect(generateBatch).toHaveBeenCalledOnce();
+    expect(generateBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generationSettings: expect.objectContaining({
+          gridSize: SYMBOL_GRID_PRESETS.Hard.gridSize,
+          numSymbols: SYMBOL_GRID_PRESETS.Hard.numSymbols,
+          valueMin: SYMBOL_GRID_PRESETS.Hard.valueMin,
+          valueMax: SYMBOL_GRID_PRESETS.Hard.valueMax,
+          distinctValues: SYMBOL_GRID_PRESETS.Hard.distinctValues,
+          hintFraction: SYMBOL_GRID_PRESETS.Hard.hintFraction,
+        }),
+        worksheetCount: 2,
+      }),
+    );
+  });
+
   it("offers every preset, Custom settings, worksheet counts, and an answer-key choice", () => {
     renderScreen();
 
@@ -142,9 +156,9 @@ describe("Symbol Grid generator flow", () => {
     ).toHaveTextContent("Add solutions after the puzzles.");
   });
 
-  it("generates a preset batch locally and shows the answer-key choice", async () => {
+  it("renders a generated preset batch and shows the answer-key choice", async () => {
     const user = userEvent.setup();
-    const { generatePuzzle, randomFactory } = renderScreen();
+    const { generateBatch } = renderScreen();
 
     await user.click(screen.getByRole("radio", { name: /^Hard/ }));
     await user.click(screen.getByRole("radio", { name: "2" }));
@@ -165,23 +179,25 @@ describe("Symbol Grid generator flow", () => {
     expect(
       screen.queryByRole("button", { name: "Generate worksheet" }),
     ).not.toBeInTheDocument();
-    expect(randomFactory).toHaveBeenCalledTimes(1);
-    expect(generatePuzzle).toHaveBeenCalledTimes(2);
-    for (const [settings] of generatePuzzle.mock.calls) {
-      expect(settings).toEqual<SymbolGridGenerationSettings>({
+    expect(generateBatch).toHaveBeenCalledOnce();
+    expect(generateBatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generationSettings: {
         gridSize: SYMBOL_GRID_PRESETS.Hard.gridSize,
         numSymbols: SYMBOL_GRID_PRESETS.Hard.numSymbols,
         valueMin: SYMBOL_GRID_PRESETS.Hard.valueMin,
         valueMax: SYMBOL_GRID_PRESETS.Hard.valueMax,
         distinctValues: SYMBOL_GRID_PRESETS.Hard.distinctValues,
         hintFraction: SYMBOL_GRID_PRESETS.Hard.hintFraction,
-      });
-    }
+        },
+        worksheetCount: 2,
+      }),
+    );
   });
 
   it("accepts supported Custom settings through shared validation", async () => {
     const user = userEvent.setup();
-    const { generatePuzzle } = renderScreen();
+    const { generateBatch } = renderScreen();
 
     await user.click(screen.getByRole("radio", { name: "Custom" }));
     expect(
@@ -203,20 +219,25 @@ describe("Symbol Grid generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Symbol Grid worksheet" }),
     ).toBeInTheDocument();
-    expect(generatePuzzle).toHaveBeenCalledTimes(4);
-    expect(generatePuzzle.mock.calls[0][0]).toEqual<SymbolGridGenerationSettings>({
-      gridSize: 6,
-      numSymbols: 8,
-      valueMin: 3,
-      valueMax: 20,
-      distinctValues: true,
-      hintFraction: 0.5,
-    });
+    expect(generateBatch).toHaveBeenCalledOnce();
+    expect(generateBatch.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        generationSettings: {
+          gridSize: 6,
+          numSymbols: 8,
+          valueMin: 3,
+          valueMax: 20,
+          distinctValues: true,
+          hintFraction: 0.5,
+        },
+        worksheetCount: 4,
+      }),
+    );
   });
 
   it("associates shared structured validation errors with their fields", async () => {
     const user = userEvent.setup();
-    const { generatePuzzle } = renderScreen();
+    const { generateBatch } = renderScreen();
 
     await user.click(screen.getByRole("radio", { name: "Custom" }));
     const gridSize = screen.getByRole("spinbutton", { name: "Grid size" });
@@ -242,7 +263,7 @@ describe("Symbol Grid generator flow", () => {
     expect(gridSize).toHaveAttribute("id", "gridSize-input");
     expect(gridSize).toHaveAttribute("aria-invalid", "true");
     expect(gridSize).toHaveAttribute("aria-describedby", "gridSize-error");
-    expect(generatePuzzle).not.toHaveBeenCalled();
+    expect(generateBatch).not.toHaveBeenCalled();
   });
 
   it("does not render a validation alert before an invalid submission", () => {
@@ -251,7 +272,7 @@ describe("Symbol Grid generator flow", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("makes the generating state observable before synchronous local work", async () => {
+  it("makes the generating state observable while the batch is pending", async () => {
     vi.useFakeTimers();
     renderScreen();
 
@@ -295,17 +316,12 @@ describe("Symbol Grid generator flow", () => {
         message: "Failed to generate a solvable Symbol Grid after 100 attempts.",
       },
     };
-    const generatePuzzle = vi
-      .fn<
-        (
-          settings: SymbolGridGenerationSettings,
-          random: RandomSource,
-        ) => SymbolGridGenerationResult
-      >()
-      .mockReturnValueOnce(exhausted)
-      .mockReturnValueOnce(exhausted)
-      .mockReturnValue(successfulResult());
-    renderScreen({ generatePuzzle });
+    const generateBatch = vi
+      .fn()
+      .mockResolvedValueOnce(exhausted)
+      .mockResolvedValueOnce(exhausted)
+      .mockResolvedValue({ ok: true, value: [PUZZLE, PUZZLE] });
+    renderScreen({ generateBatch });
 
     await user.click(screen.getByRole("radio", { name: /^Expert/ }));
     await user.click(screen.getByRole("radio", { name: "2" }));
@@ -329,9 +345,9 @@ describe("Symbol Grid generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Puzzle needs another try" }),
     ).toBeInTheDocument();
-    expect(generatePuzzle).toHaveBeenCalledTimes(2);
-    for (const [settings] of generatePuzzle.mock.calls.slice(0, 2)) {
-      expect(settings).toEqual<SymbolGridGenerationSettings>({
+    expect(generateBatch).toHaveBeenCalledTimes(2);
+    for (const [request] of generateBatch.mock.calls.slice(0, 2)) {
+      expect(request.generationSettings).toEqual({
         gridSize: SYMBOL_GRID_PRESETS.Expert.gridSize,
         numSymbols: SYMBOL_GRID_PRESETS.Expert.numSymbols,
         valueMin: SYMBOL_GRID_PRESETS.Expert.valueMin,
@@ -351,9 +367,8 @@ describe("Symbol Grid generator flow", () => {
     expect(
       await screen.findByRole("heading", { name: "Symbol Grid worksheet" }),
     ).toBeInTheDocument();
-    expect(generatePuzzle).toHaveBeenCalledTimes(4);
-    for (const [settings] of generatePuzzle.mock.calls.slice(2)) {
-      expect(settings).toEqual<SymbolGridGenerationSettings>({
+    expect(generateBatch).toHaveBeenCalledTimes(3);
+    expect(generateBatch.mock.calls[2][0].generationSettings).toEqual({
         gridSize: SYMBOL_GRID_PRESETS.Medium.gridSize,
         numSymbols: SYMBOL_GRID_PRESETS.Medium.numSymbols,
         valueMin: SYMBOL_GRID_PRESETS.Medium.valueMin,
@@ -361,7 +376,6 @@ describe("Symbol Grid generator flow", () => {
         distinctValues: SYMBOL_GRID_PRESETS.Medium.distinctValues,
         hintFraction: SYMBOL_GRID_PRESETS.Medium.hintFraction,
       });
-    }
   });
 
   it("starts a new worksheet without clearing the selected settings", async () => {
@@ -393,10 +407,9 @@ describe("Symbol Grid generator flow", () => {
     render(
       <TestErrorBoundary onCaught={onCaught}>
         <SymbolGridScreen
-          generatePuzzle={() => {
+          generateBatch={() => {
             throw defect;
           }}
-          randomFactory={() => createSeededRandom(42)}
         />
       </TestErrorBoundary>,
     );

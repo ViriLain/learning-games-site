@@ -1,0 +1,146 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { KENKEN_PRESETS } from "../../lib/puzzles/kenken/config";
+import { SYMBOL_GRID_PRESETS } from "../../lib/puzzles/symbol-grid/config";
+import {
+  createGenerationWorkerClient,
+  type GenerationWorkerTransport,
+} from "../../lib/puzzles/worker/client";
+import {
+  executeGenerationRequest,
+  type GenerationWorkerRequest,
+  type GenerationWorkerResponse,
+} from "../../lib/puzzles/worker/protocol";
+
+class LoopbackWorker implements GenerationWorkerTransport {
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null =
+    null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
+  readonly posted: GenerationWorkerRequest[] = [];
+  readonly terminate = vi.fn();
+
+  postMessage(message: GenerationWorkerRequest) {
+    this.posted.push(message);
+    queueMicrotask(() => {
+      this.onmessage?.(
+        new MessageEvent("message", {
+          data: executeGenerationRequest(message),
+        }),
+      );
+    });
+  }
+}
+
+class ManualWorker implements GenerationWorkerTransport {
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null =
+    null;
+  onmessageerror: ((event: MessageEvent) => void) | null = null;
+  readonly posted: GenerationWorkerRequest[] = [];
+  readonly terminate = vi.fn();
+
+  postMessage(message: GenerationWorkerRequest) {
+    this.posted.push(message);
+  }
+}
+
+const EASY_SYMBOL_GRID_REQUEST = {
+  puzzleType: "symbol-grid" as const,
+  settings: SYMBOL_GRID_PRESETS.Easy,
+  count: 1 as const,
+  seed: 12,
+};
+
+describe("puzzle generation Worker boundary", () => {
+  it("generates a deterministic Symbol Grid batch from one seeded request", () => {
+    const request = {
+      id: 7,
+      type: "generate" as const,
+      puzzleType: "symbol-grid" as const,
+      settings: SYMBOL_GRID_PRESETS.Expert,
+      count: 4 as const,
+      seed: 92_001,
+    };
+
+    const first = executeGenerationRequest(request);
+    const second = executeGenerationRequest(request);
+
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({
+      id: 7,
+      type: "result",
+      puzzleType: "symbol-grid",
+      result: { ok: true },
+    });
+    if (first.type === "result" && first.result.ok) {
+      expect(first.result.value).toHaveLength(4);
+    }
+  });
+
+  it("generates KenKen in the same typed protocol", () => {
+    const response = executeGenerationRequest({
+      id: 8,
+      type: "generate",
+      puzzleType: "kenken",
+      settings: KENKEN_PRESETS.Easy,
+      count: 1,
+      seed: 42,
+    });
+
+    expect(response).toMatchObject({
+      id: 8,
+      type: "result",
+      puzzleType: "kenken",
+      result: { ok: true },
+    });
+  });
+
+  it("reuses one Worker and correlates sequential batch responses", async () => {
+    const worker = new LoopbackWorker();
+    const workerFactory = vi.fn(() => worker);
+    const client = createGenerationWorkerClient(workerFactory);
+
+    const symbolGrid = await client.generate(EASY_SYMBOL_GRID_REQUEST);
+    const kenKen = await client.generate({
+      puzzleType: "kenken",
+      settings: KENKEN_PRESETS.Easy,
+      count: 1,
+      seed: 13,
+    });
+
+    expect(workerFactory).toHaveBeenCalledTimes(1);
+    expect(worker.posted.map(({ id, puzzleType }) => ({ id, puzzleType }))).toEqual(
+      [
+        { id: 1, puzzleType: "symbol-grid" },
+        { id: 2, puzzleType: "kenken" },
+      ],
+    );
+    expect(symbolGrid.type).toBe("result");
+    expect(kenKen.type).toBe("result");
+    if (symbolGrid.type === "result" && kenKen.type === "result") {
+      expect(symbolGrid.result.ok).toBe(true);
+      expect(kenKen.result.ok).toBe(true);
+    }
+
+    client.dispose();
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects pending and future work after a fatal Worker error", async () => {
+    const worker = new ManualWorker();
+    const client = createGenerationWorkerClient(() => worker);
+    const pending = client.generate(EASY_SYMBOL_GRID_REQUEST);
+
+    worker.onerror?.(
+      new ErrorEvent("error", { message: "generation worker crashed" }),
+    );
+
+    await expect(pending).rejects.toThrow("generation worker crashed");
+
+    const afterFailure = client.generate(EASY_SYMBOL_GRID_REQUEST);
+    expect(worker.posted).toHaveLength(1);
+    client.dispose();
+    await expect(afterFailure).rejects.toThrow("generation worker crashed");
+  });
+});
