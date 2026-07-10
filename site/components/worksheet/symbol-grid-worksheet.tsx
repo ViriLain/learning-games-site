@@ -24,13 +24,28 @@ export function SymbolGridWorksheet({
   onNewWorksheet,
   puzzles,
 }: SymbolGridWorksheetProps) {
+  const [showAnswers, setShowAnswers] = useState(false);
+
   if (puzzles.length === 0) {
     throw new RangeError("A Symbol Grid worksheet needs at least one puzzle.");
   }
+  if (puzzles.length !== 1 && puzzles.length !== 2 && puzzles.length !== 4) {
+    throw new RangeError(
+      "A Symbol Grid worksheet must contain 1, 2, or 4 puzzles.",
+    );
+  }
 
-  const [showAnswers, setShowAnswers] = useState(false);
   const presentations = puzzles.map(buildSymbolGridPresentation);
   const firstPresentation = presentations[0];
+  if (
+    presentations.some(
+      (presentation) => presentation.size !== firstPresentation.size,
+    )
+  ) {
+    throw new RangeError(
+      "All Symbol Grid puzzles in a worksheet must have the same size.",
+    );
+  }
   const layout = calculateWorksheetLayout({
     puzzleType: "symbol-grid",
     size: firstPresentation.size,
@@ -43,6 +58,7 @@ export function SymbolGridWorksheet({
     <section
       className="worksheet-view"
       aria-labelledby="symbol-grid-worksheet-title"
+      style={cssVariables}
     >
       <header className="worksheet-heading">
         <p className="eyebrow">Ready for pencils</p>
@@ -109,7 +125,10 @@ export function SymbolGridWorksheet({
                                 </td>
                               ))}
                               <th
-                                aria-label={`Row ${rowIndex + 1} sum`}
+                                aria-label={`Row ${rowIndex + 1} sum: ${
+                                  presentation.hintLookup.row[rowIndex] ??
+                                  "no clue"
+                                }`}
                                 className="puzzle-hint puzzle-hint--row"
                                 scope="row"
                               >
@@ -122,7 +141,10 @@ export function SymbolGridWorksheet({
                           <tr>
                             {presentation.rows.map((_, columnIndex) => (
                               <th
-                                aria-label={`Column ${columnIndex + 1} sum`}
+                                aria-label={`Column ${columnIndex + 1} sum: ${
+                                  presentation.hintLookup.col[columnIndex] ??
+                                  "no clue"
+                                }`}
                                 className="puzzle-hint puzzle-hint--column"
                                 key={columnIndex}
                                 scope="col"

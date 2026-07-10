@@ -1006,6 +1006,13 @@ select {
   font-size: calc(var(--worksheet-cell-size) * 0.48);
   font-weight: 900;
   line-height: 1;
+  -webkit-text-stroke: 0.075em #161616;
+  paint-order: stroke fill;
+  text-shadow:
+    0.035em 0 #161616,
+    -0.035em 0 #161616,
+    0 0.035em #161616,
+    0 -0.035em #161616;
 }
 
 .puzzle-hint,

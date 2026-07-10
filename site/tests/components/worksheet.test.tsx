@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +9,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { KenKenWorksheet } from "../../components/worksheet/kenken-worksheet";
 import { SymbolGridWorksheet } from "../../components/worksheet/symbol-grid-worksheet";
 import type { KenKenPuzzle } from "../../lib/puzzles/kenken/types";
+import {
+  SYMBOLS,
+  SYMBOL_CSS_COLORS,
+} from "../../lib/puzzles/symbol-grid/config";
 import type { SymbolGridPuzzle } from "../../lib/puzzles/symbol-grid/types";
 
 const SYMBOL_GRID_PUZZLE: SymbolGridPuzzle = {
@@ -63,6 +69,34 @@ function makeLargeSymbolGrid(size: number): SymbolGridPuzzle {
   };
 }
 
+function makeKenKen(size: number): KenKenPuzzle {
+  const solution = Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => ((row + column) % size) + 1),
+  );
+  return {
+    size,
+    solution,
+    cages: solution.flatMap((row, rowIndex) =>
+      row.map((value, columnIndex) => ({
+        cells: [[rowIndex, columnIndex]] as const,
+        target: value,
+        operation: "" as const,
+      })),
+    ),
+  };
+}
+
+const ALL_SYMBOLS_PUZZLE: SymbolGridPuzzle = {
+  grid: Array.from({ length: 4 }, (_, row) =>
+    Array.from({ length: 4 }, (_, column) => (row * 4 + column) % SYMBOLS.length),
+  ),
+  symbolValues: SYMBOLS.map((_, index) => index + 1),
+  hints: [],
+  numSymbols: SYMBOLS.length,
+  valueMin: 1,
+  valueMax: SYMBOLS.length,
+};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -94,6 +128,13 @@ describe("Symbol Grid worksheet", () => {
         "--worksheet-columns": count === 4 ? "2" : "1",
         "--worksheet-gutter": "0.25in",
       });
+      expect(container.querySelector(".worksheet-view")).toHaveStyle({
+        "--worksheet-heading-budget": "0.65in",
+        "--worksheet-palette-budget": "0.55in",
+        "--worksheet-puzzle-gap": "0.28in",
+        "--worksheet-puzzle-heading-budget": "0.25in",
+        "--worksheet-safe-height": "10in",
+      });
     },
   );
 
@@ -107,10 +148,16 @@ describe("Symbol Grid worksheet", () => {
     );
 
     const puzzle = screen.getByRole("table", { name: "Symbol Grid puzzle 1" });
-    expect(within(puzzle).getByLabelText("Row 1 sum")).toHaveTextContent("5");
-    expect(within(puzzle).getByLabelText("Row 2 sum")).toHaveTextContent("—");
-    expect(within(puzzle).getByLabelText("Column 1 sum")).toHaveTextContent("5");
-    expect(within(puzzle).getByLabelText("Column 2 sum")).toHaveTextContent("—");
+    expect(within(puzzle).getByLabelText("Row 1 sum: 5")).toHaveTextContent("5");
+    expect(within(puzzle).getByLabelText("Row 2 sum: no clue")).toHaveTextContent(
+      "—",
+    );
+    expect(within(puzzle).getByLabelText("Column 1 sum: 5")).toHaveTextContent(
+      "5",
+    );
+    expect(
+      within(puzzle).getByLabelText("Column 2 sum: no clue"),
+    ).toHaveTextContent("—");
 
     const palette = screen.getByRole("list", {
       name: "Symbol palette for puzzle 1",
@@ -142,6 +189,33 @@ describe("Symbol Grid worksheet", () => {
     expect(pages[0]).toHaveAttribute("data-puzzles-per-page", "2");
     expect(pages[1]).toHaveAttribute("data-page-number", "2");
   });
+
+  it("preserves every configured symbol color behind a shared dark outline", () => {
+    const { container } = render(
+      <SymbolGridWorksheet
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+        puzzles={[ALL_SYMBOLS_PUZZLE]}
+      />,
+    );
+
+    const marks = Array.from(
+      container.querySelectorAll<HTMLElement>(".symbol-grid-palette .symbol-mark"),
+    );
+    expect(marks).toHaveLength(SYMBOL_CSS_COLORS.length);
+    for (const [index, color] of SYMBOL_CSS_COLORS.entries()) {
+      expect(marks[index]).toHaveClass("symbol-mark");
+      expect(marks[index]).toHaveStyle({ color });
+    }
+
+    const globalCss = readFileSync(
+      "app/globals.css",
+      "utf8",
+    );
+    expect(globalCss).toMatch(
+      /\.symbol-mark\s*{[^}]*-webkit-text-stroke:[^;}]+;[^}]*paint-order:[^;}]+;[^}]*text-shadow:/,
+    );
+  });
 });
 
 describe("KenKen worksheet", () => {
@@ -155,8 +229,14 @@ describe("KenKen worksheet", () => {
     );
 
     const puzzle = screen.getByRole("table", { name: "KenKen puzzle 1" });
-    const firstCell = within(puzzle).getByLabelText("Row 1, column 1");
+    const firstCell = within(puzzle).getByLabelText(
+      "Row 1, column 1; cage 1; clue 3+",
+    );
+    const secondCell = within(puzzle).getByLabelText(
+      "Row 1, column 2; cage 1; clue 3+",
+    );
     expect(firstCell).toHaveTextContent("3+");
+    expect(secondCell).toBeEmptyDOMElement();
     expect(firstCell).toHaveClass("cage-top", "cage-bottom", "cage-left");
     expect(firstCell).not.toHaveClass("cage-right");
 
@@ -187,7 +267,7 @@ describe("worksheet controls and answers", () => {
     );
     expect(answerKey).not.toBeNull();
     expect(answerKey).toHaveClass("answer-key", "answer-key--screen-hidden");
-    expect(answerKey).toHaveAttribute("aria-hidden", "true");
+    expect(answerKey).not.toHaveAttribute("aria-hidden");
     expect(answerKey).not.toBe(
       screen.getByRole("region", { name: "Printable puzzles" }),
     );
@@ -199,7 +279,7 @@ describe("worksheet controls and answers", () => {
     await user.click(toggle);
 
     expect(answerKey).not.toHaveClass("answer-key--screen-hidden");
-    expect(answerKey).toHaveAttribute("aria-hidden", "false");
+    expect(answerKey).not.toHaveAttribute("aria-hidden");
   });
 
   it("omits the answer section and toggle when answers were excluded", () => {
@@ -235,5 +315,104 @@ describe("worksheet controls and answers", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New worksheet" }));
     expect(onNewWorksheet).toHaveBeenCalledOnce();
+  });
+});
+
+describe("worksheet batch boundaries", () => {
+  it.each([
+    ["Symbol Grid", "symbol-grid", []],
+    ["KenKen", "kenken", []],
+  ] as const)("rejects an empty %s batch", (_name, type, puzzles) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(() =>
+      render(
+        type === "symbol-grid" ? (
+          <SymbolGridWorksheet
+            includeAnswerKey={false}
+            onNewWorksheet={() => undefined}
+            puzzles={puzzles}
+          />
+        ) : (
+          <KenKenWorksheet
+            includeAnswerKey={false}
+            onNewWorksheet={() => undefined}
+            puzzles={puzzles}
+          />
+        ),
+      ),
+    ).toThrow(/at least one puzzle/i);
+  });
+
+  it("rejects unsupported batch counts before layout", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(() =>
+      render(
+        <SymbolGridWorksheet
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+          puzzles={[
+            SYMBOL_GRID_PUZZLE,
+            SYMBOL_GRID_PUZZLE,
+            SYMBOL_GRID_PUZZLE,
+          ]}
+        />,
+      ),
+    ).toThrow("A Symbol Grid worksheet must contain 1, 2, or 4 puzzles.");
+    expect(() =>
+      render(
+        <KenKenWorksheet
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+          puzzles={[KENKEN_PUZZLE, KENKEN_PUZZLE, KENKEN_PUZZLE]}
+        />,
+      ),
+    ).toThrow("A KenKen worksheet must contain 1, 2, or 4 puzzles.");
+  });
+
+  it("rejects heterogeneous puzzle sizes before layout", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(() =>
+      render(
+        <SymbolGridWorksheet
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+          puzzles={[SYMBOL_GRID_PUZZLE, makeLargeSymbolGrid(3)]}
+        />,
+      ),
+    ).toThrow(
+      "All Symbol Grid puzzles in a worksheet must have the same size.",
+    );
+    expect(() =>
+      render(
+        <KenKenWorksheet
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+          puzzles={[KENKEN_PUZZLE, makeKenKen(2)]}
+        />,
+      ),
+    ).toThrow("All KenKen puzzles in a worksheet must have the same size.");
+  });
+
+  it("keeps print budgets connected to layout-owned CSS variables", () => {
+    const printCss = readFileSync(
+      "app/print.css",
+      "utf8",
+    );
+
+    expect(printCss).toMatch(
+      /\.worksheet-heading\s*{[^}]*block-size:\s*var\(--worksheet-heading-budget\)/,
+    );
+    expect(printCss).toMatch(
+      /\.worksheet-puzzle h2\s*{[^}]*block-size:\s*var\(--worksheet-puzzle-heading-budget\)/,
+    );
+    expect(printCss).toMatch(
+      /\.symbol-grid-palette\s*{[^}]*block-size:\s*var\(--worksheet-palette-budget\)/,
+    );
+    expect(printCss).toMatch(
+      /\.worksheet-page-grid\s*{[^}]*gap:\s*var\(--worksheet-puzzle-gap\)/,
+    );
   });
 });

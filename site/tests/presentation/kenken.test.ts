@@ -42,6 +42,25 @@ describe("buildKenKenPresentation", () => {
     );
   });
 
+  it("gives every cage member the same accessible cage metadata", () => {
+    const presentation = buildKenKenPresentation(fixturePuzzle());
+    const [firstMember, secondMember] = [
+      presentation.rows[0][0],
+      presentation.rows[0][1],
+    ];
+
+    expect(firstMember).toMatchObject({
+      cageNumber: 1,
+      cageLabel: "3+",
+      label: "3+",
+    });
+    expect(secondMember).toMatchObject({
+      cageNumber: 1,
+      cageLabel: "3+",
+      label: null,
+    });
+  });
+
   it("returns copied answer rows and render metadata", () => {
     const puzzle = deepFreeze(fixturePuzzle());
 

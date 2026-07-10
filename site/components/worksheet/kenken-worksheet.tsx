@@ -24,13 +24,28 @@ export function KenKenWorksheet({
   onNewWorksheet,
   puzzles,
 }: KenKenWorksheetProps) {
+  const [showAnswers, setShowAnswers] = useState(false);
+
   if (puzzles.length === 0) {
     throw new RangeError("A KenKen worksheet needs at least one puzzle.");
   }
+  if (puzzles.length !== 1 && puzzles.length !== 2 && puzzles.length !== 4) {
+    throw new RangeError(
+      "A KenKen worksheet must contain 1, 2, or 4 puzzles.",
+    );
+  }
 
-  const [showAnswers, setShowAnswers] = useState(false);
   const presentations = puzzles.map(buildKenKenPresentation);
   const firstPresentation = presentations[0];
+  if (
+    presentations.some(
+      (presentation) => presentation.size !== firstPresentation.size,
+    )
+  ) {
+    throw new RangeError(
+      "All KenKen puzzles in a worksheet must have the same size.",
+    );
+  }
   const layout = calculateWorksheetLayout({
     puzzleType: "kenken",
     size: firstPresentation.size,
@@ -40,7 +55,11 @@ export function KenKenWorksheet({
   const cssVariables = worksheetLayoutCssVariables(layout) as CSSProperties;
 
   return (
-    <section className="worksheet-view" aria-labelledby="kenken-worksheet-title">
+    <section
+      className="worksheet-view"
+      aria-labelledby="kenken-worksheet-title"
+      style={cssVariables}
+    >
       <header className="worksheet-heading">
         <p className="eyebrow">Ready for pencils</p>
         <h1 id="kenken-worksheet-title">KenKen worksheet</h1>
@@ -99,7 +118,9 @@ export function KenKenWorksheet({
                             <tr key={rowIndex}>
                               {row.map((cell) => (
                                 <td
-                                  aria-label={`Row ${cell.row + 1}, column ${cell.column + 1}`}
+                                  aria-label={`Row ${cell.row + 1}, column ${
+                                    cell.column + 1
+                                  }; cage ${cell.cageNumber}; clue ${cell.cageLabel}`}
                                   className={`puzzle-cell ${cell.classes.join(" ")}`}
                                   key={cell.column}
                                 >

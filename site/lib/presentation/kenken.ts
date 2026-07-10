@@ -10,6 +10,8 @@ export type KenKenCageClass = `cage-${KenKenCageEdge}`;
 export interface KenKenRenderCell {
   readonly row: number;
   readonly column: number;
+  readonly cageNumber: number;
+  readonly cageLabel: string;
   readonly edges: readonly KenKenCageEdge[];
   readonly classes: readonly KenKenCageClass[];
   readonly label: string | null;
@@ -88,6 +90,7 @@ function buildCageLookups(puzzle: KenKenPuzzle) {
     () => -1,
   );
   const labels = new Map<number, string>();
+  const cageLabels: string[] = [];
 
   for (const [cageIndex, cage] of puzzle.cages.entries()) {
     if (cage === null || typeof cage !== "object") {
@@ -133,7 +136,9 @@ function buildCageLookups(puzzle: KenKenPuzzle) {
       labelOffset = Math.min(labelOffset, offset);
     }
 
-    labels.set(labelOffset, `${cage.target}${cage.operation}`);
+    const cageLabel = `${cage.target}${cage.operation}`;
+    labels.set(labelOffset, cageLabel);
+    cageLabels[cageIndex] = cageLabel;
   }
 
   const missingOffset = cellToCage.indexOf(-1);
@@ -143,7 +148,7 @@ function buildCageLookups(puzzle: KenKenPuzzle) {
     throw new RangeError(`KenKen cages do not cover cell ${row},${column}.`);
   }
 
-  return { cellToCage, labels };
+  return { cageLabels, cellToCage, labels };
 }
 
 function edgeClasses(edges: readonly KenKenCageEdge[]): KenKenCageClass[] {
@@ -162,7 +167,7 @@ export function buildKenKenPresentation(
   }
 
   validateSolution(puzzle);
-  const { cellToCage, labels } = buildCageLookups(puzzle);
+  const { cageLabels, cellToCage, labels } = buildCageLookups(puzzle);
   const rows = Array.from({ length: puzzle.size }, (_, row) =>
     Array.from({ length: puzzle.size }, (_, column) => {
       const offset = row * puzzle.size + column;
@@ -188,6 +193,8 @@ export function buildKenKenPresentation(
       return {
         row,
         column,
+        cageNumber: cageIndex + 1,
+        cageLabel: cageLabels[cageIndex],
         edges,
         classes: edgeClasses(edges),
         label: labels.get(offset) ?? null,

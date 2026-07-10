@@ -3,6 +3,12 @@ import type { WorksheetCount } from "../puzzles/validation";
 export const SAFE_PRINTABLE_WIDTH_INCHES = 7.25;
 export const TWO_COLUMN_GUTTER_INCHES = 0.25;
 export const MIN_PRINTABLE_CELL_INCHES = 0.35;
+export const PRINT_SAFE_HEIGHT_INCHES = 10;
+export const PRINT_WORKSHEET_HEADING_BUDGET_INCHES = 0.65;
+export const PRINT_PUZZLE_HEADING_BUDGET_INCHES = 0.25;
+export const PRINT_SYMBOL_PALETTE_BUDGET_INCHES = 0.55;
+export const PRINT_PUZZLE_GAP_INCHES = 0.28;
+export const SYMBOL_GRID_HINT_ROW_FACTOR = 0.65;
 
 // Bigger cells waste vertical page space without improving pencil usability.
 // A single puzzle gets a generous 0.75in cap; denser worksheets use 0.5in.
@@ -28,6 +34,11 @@ export interface WorksheetLayoutCssVariables {
   readonly "--worksheet-columns": string;
   readonly "--worksheet-cell-size": string;
   readonly "--worksheet-gutter": string;
+  readonly "--worksheet-heading-budget": string;
+  readonly "--worksheet-palette-budget": string;
+  readonly "--worksheet-puzzle-gap": string;
+  readonly "--worksheet-puzzle-heading-budget": string;
+  readonly "--worksheet-safe-height": string;
 }
 
 function requiredColumns(puzzleType: WorksheetPuzzleType, size: number) {
@@ -40,6 +51,35 @@ function boundedCellSize(
   cap: number,
 ) {
   return Math.min(cap, availableWidth / columnCount);
+}
+
+function verticalCellSizeLimit(
+  puzzleType: WorksheetPuzzleType,
+  size: number,
+) {
+  const rowFactor =
+    size + (puzzleType === "symbol-grid" ? SYMBOL_GRID_HINT_ROW_FACTOR : 0);
+  const fixedPuzzleBudget =
+    PRINT_PUZZLE_HEADING_BUDGET_INCHES +
+    (puzzleType === "symbol-grid"
+      ? PRINT_SYMBOL_PALETTE_BUDGET_INCHES
+      : 0);
+  const gridBudget =
+    PRINT_SAFE_HEIGHT_INCHES -
+    PRINT_WORKSHEET_HEADING_BUDGET_INCHES -
+    PRINT_PUZZLE_GAP_INCHES -
+    2 * fixedPuzzleBudget;
+
+  return gridBudget / (2 * rowFactor);
+}
+
+function requireReadableCellSize(cellSizeInches: number) {
+  if (cellSizeInches < MIN_PRINTABLE_CELL_INCHES) {
+    throw new RangeError(
+      "Puzzle cannot meet the minimum cell size within the safe printable area.",
+    );
+  }
+  return cellSizeInches;
 }
 
 export function calculateWorksheetLayout({
@@ -80,14 +120,20 @@ export function calculateWorksheetLayout({
   }
 
   if (count === 2) {
+    const cellSizeInches = requireReadableCellSize(
+      Math.min(
+        boundedCellSize(
+          SAFE_PRINTABLE_WIDTH_INCHES,
+          puzzleColumns,
+          MULTI_PUZZLE_CELL_CAP_INCHES,
+        ),
+        verticalCellSizeLimit(puzzleType, size),
+      ),
+    );
     return {
       columns: 1,
       puzzlesPerPage: 2,
-      cellSizeInches: boundedCellSize(
-        SAFE_PRINTABLE_WIDTH_INCHES,
-        puzzleColumns,
-        MULTI_PUZZLE_CELL_CAP_INCHES,
-      ),
+      cellSizeInches,
       paginates: false,
     };
   }
@@ -95,27 +141,40 @@ export function calculateWorksheetLayout({
   const twoColumnWidth =
     (SAFE_PRINTABLE_WIDTH_INCHES - TWO_COLUMN_GUTTER_INCHES) / 2;
   const twoColumnCellSize = twoColumnWidth / puzzleColumns;
-  if (twoColumnCellSize >= MIN_PRINTABLE_CELL_INCHES) {
+  const verticalCellSize = verticalCellSizeLimit(puzzleType, size);
+  if (
+    twoColumnCellSize >= MIN_PRINTABLE_CELL_INCHES &&
+    verticalCellSize >= MIN_PRINTABLE_CELL_INCHES
+  ) {
     return {
       columns: 2,
       puzzlesPerPage: 4,
-      cellSizeInches: boundedCellSize(
-        twoColumnWidth,
-        puzzleColumns,
-        MULTI_PUZZLE_CELL_CAP_INCHES,
+      cellSizeInches: Math.min(
+        boundedCellSize(
+          twoColumnWidth,
+          puzzleColumns,
+          MULTI_PUZZLE_CELL_CAP_INCHES,
+        ),
+        verticalCellSize,
       ),
       paginates: false,
     };
   }
 
+  const fallbackCellSize = requireReadableCellSize(
+    Math.min(
+      boundedCellSize(
+        SAFE_PRINTABLE_WIDTH_INCHES,
+        puzzleColumns,
+        MULTI_PUZZLE_CELL_CAP_INCHES,
+      ),
+      verticalCellSize,
+    ),
+  );
   return {
     columns: 1,
     puzzlesPerPage: 2,
-    cellSizeInches: boundedCellSize(
-      SAFE_PRINTABLE_WIDTH_INCHES,
-      puzzleColumns,
-      MULTI_PUZZLE_CELL_CAP_INCHES,
-    ),
+    cellSizeInches: fallbackCellSize,
     paginates: true,
   };
 }
@@ -127,6 +186,11 @@ export function worksheetLayoutCssVariables(
     "--worksheet-columns": String(layout.columns),
     "--worksheet-cell-size": `${layout.cellSizeInches}in`,
     "--worksheet-gutter": `${TWO_COLUMN_GUTTER_INCHES}in`,
+    "--worksheet-heading-budget": `${PRINT_WORKSHEET_HEADING_BUDGET_INCHES}in`,
+    "--worksheet-palette-budget": `${PRINT_SYMBOL_PALETTE_BUDGET_INCHES}in`,
+    "--worksheet-puzzle-gap": `${PRINT_PUZZLE_GAP_INCHES}in`,
+    "--worksheet-puzzle-heading-budget": `${PRINT_PUZZLE_HEADING_BUDGET_INCHES}in`,
+    "--worksheet-safe-height": `${PRINT_SAFE_HEIGHT_INCHES}in`,
   };
 }
 

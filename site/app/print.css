@@ -48,7 +48,9 @@
   .worksheet-heading {
     width: 7.25in;
     max-width: 100%;
-    margin: 0 auto 0.2in;
+    block-size: var(--worksheet-heading-budget);
+    margin: 0 auto;
+    padding-bottom: 0.1in;
     color: #000;
   }
 
@@ -91,7 +93,7 @@
 
   .worksheet-page-grid {
     grid-template-columns: repeat(var(--worksheet-columns), minmax(0, 1fr));
-    gap: 0.28in var(--worksheet-gutter);
+    gap: var(--worksheet-puzzle-gap) var(--worksheet-gutter);
   }
 
   .worksheet-puzzle,
@@ -103,7 +105,11 @@
   }
 
   .worksheet-puzzle h2 {
-    margin-bottom: 6pt;
+    display: flex;
+    block-size: var(--worksheet-puzzle-heading-budget);
+    align-items: flex-start;
+    margin: 0;
+    padding-bottom: 6pt;
     color: #000;
     font-size: 10pt;
   }
@@ -127,6 +133,12 @@
     color: #000 !important;
   }
 
+  .symbol-mark {
+    -webkit-text-stroke: 0;
+    paint-order: normal;
+    text-shadow: none;
+  }
+
   .puzzle-hint--row,
   .puzzle-hint--column,
   .puzzle-hint-corner,
@@ -139,7 +151,9 @@
   }
 
   .symbol-grid-palette {
-    margin-top: 7pt;
+    block-size: var(--worksheet-palette-budget);
+    margin-top: 0;
+    padding-top: 7pt;
   }
 
   .answer-key,

@@ -8,7 +8,6 @@ interface AnswerKeyProps {
 export function AnswerKey({ children, visible }: AnswerKeyProps) {
   return (
     <section
-      aria-hidden={visible ? "false" : "true"}
       aria-label="Answer key"
       className={`answer-key${visible ? "" : " answer-key--screen-hidden"}`}
     >
