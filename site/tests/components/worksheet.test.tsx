@@ -87,8 +87,8 @@ function makeKenKen(size: number): KenKenPuzzle {
 }
 
 const ALL_SYMBOLS_PUZZLE: SymbolGridPuzzle = {
-  grid: Array.from({ length: 4 }, (_, row) =>
-    Array.from({ length: 4 }, (_, column) => (row * 4 + column) % SYMBOLS.length),
+  grid: Array.from({ length: 8 }, (_, row) =>
+    Array.from({ length: 8 }, (_, column) => (row * 8 + column) % SYMBOLS.length),
   ),
   symbolValues: SYMBOLS.map((_, index) => index + 1),
   hints: [],
@@ -190,45 +190,63 @@ describe("Symbol Grid worksheet", () => {
     expect(pages[1]).toHaveAttribute("data-page-number", "2");
   });
 
-  it("preserves every configured symbol color behind a shared dark outline", () => {
-    const { container } = render(
-      <SymbolGridWorksheet
-        includeAnswerKey={false}
-        onNewWorksheet={() => undefined}
-        puzzles={[ALL_SYMBOLS_PUZZLE]}
-      />,
-    );
+  it.each([
+    [2, 1, 7.47 / 17.3],
+    [4, 2, 3.5 / 9],
+  ] as const)(
+    "bounds every 12-symbol palette for a size-8 count-%i worksheet",
+    (count, columns, expectedCellSize) => {
+      const { container } = render(
+        <SymbolGridWorksheet
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+          puzzles={Array.from({ length: count }, () => ALL_SYMBOLS_PUZZLE)}
+        />,
+      );
 
-    const marks = Array.from(
-      container.querySelectorAll<HTMLElement>(".symbol-grid-palette .symbol-mark"),
-    );
-    const palette = container.querySelector<HTMLElement>(".symbol-grid-palette");
-    expect(palette).toHaveStyle({ "--worksheet-symbol-count": "12" });
-    expect(marks).toHaveLength(SYMBOL_CSS_COLORS.length);
-    for (const [index, color] of SYMBOL_CSS_COLORS.entries()) {
-      expect(marks[index]).toHaveClass("symbol-mark");
-      expect(marks[index]).toHaveStyle({ color });
-    }
+      const palettes = Array.from(
+        container.querySelectorAll<HTMLElement>(".symbol-grid-palette"),
+      );
+      expect(palettes).toHaveLength(count);
+      for (const palette of palettes) {
+        expect(palette).toHaveStyle({ "--worksheet-symbol-count": "12" });
+      }
 
-    const globalCss = readFileSync(
-      "app/globals.css",
-      "utf8",
-    );
-    expect(globalCss).toMatch(
-      /\.symbol-mark\s*{[^}]*-webkit-text-stroke:[^;}]+;[^}]*paint-order:[^;}]+;[^}]*text-shadow:/,
-    );
+      const marks = Array.from(
+        palettes[0].querySelectorAll<HTMLElement>(".symbol-mark"),
+      );
+      expect(marks).toHaveLength(SYMBOL_CSS_COLORS.length);
+      for (const [index, color] of SYMBOL_CSS_COLORS.entries()) {
+        expect(marks[index]).toHaveClass("symbol-mark");
+        expect(marks[index]).toHaveStyle({ color });
+      }
 
-    const printCss = readFileSync("app/print.css", "utf8");
-    expect(printCss).toMatch(
-      /\.symbol-grid-palette ul\s*{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(\s*var\(--worksheet-symbol-count\),\s*minmax\(0,\s*1fr\)\s*\)/,
-    );
-    expect(printCss).toMatch(
-      /\.symbol-grid-palette li\s*{[^}]*display:\s*grid;[^}]*font-size:\s*0;/,
-    );
-    expect(printCss).toMatch(
-      /\.symbol-grid-palette li span\[aria-hidden="true"\]\s*{[^}]*font-size:\s*0;[^}]*border-bottom:/,
-    );
-  });
+      const layout =
+        container.querySelector<HTMLElement>(".worksheet-layout");
+      expect(layout).toHaveAttribute("data-columns", String(columns));
+      expect(
+        Number.parseFloat(
+          layout?.style.getPropertyValue("--worksheet-cell-size") ?? "NaN",
+        ),
+      ).toBeCloseTo(expectedCellSize, 10);
+
+      const globalCss = readFileSync("app/globals.css", "utf8");
+      expect(globalCss).toMatch(
+        /\.symbol-mark\s*{[^}]*-webkit-text-stroke:[^;}]+;[^}]*paint-order:[^;}]+;[^}]*text-shadow:/,
+      );
+
+      const printCss = readFileSync("app/print.css", "utf8");
+      expect(printCss).toMatch(
+        /\.symbol-grid-palette ul\s*{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(\s*var\(--worksheet-symbol-count\),\s*minmax\(0,\s*1fr\)\s*\)/,
+      );
+      expect(printCss).toMatch(
+        /\.symbol-grid-palette li\s*{[^}]*display:\s*grid;[^}]*font-size:\s*0;/,
+      );
+      expect(printCss).toMatch(
+        /\.symbol-grid-palette li span\[aria-hidden="true"\]\s*{[^}]*font-size:\s*0;[^}]*border-bottom:/,
+      );
+    },
+  );
 });
 
 describe("KenKen worksheet", () => {
