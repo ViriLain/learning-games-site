@@ -486,4 +486,21 @@ describe("worksheet batch boundaries", () => {
       /\.worksheet-page-grid\s*{[^}]*gap:\s*var\(--worksheet-puzzle-gap\)/,
     );
   });
+
+  it("hides the keyboard skip link with the rest of the print interface", () => {
+    const printCss = readFileSync("app/print.css", "utf8");
+    const interfaceHidingRule = printCss.match(
+      /[^{}]*\.site-header-band[^{}]*\{[^{}]*display:\s*none\s*!important;[^{}]*\}/,
+    );
+
+    expect(interfaceHidingRule?.[0]).toContain(".skip-link");
+  });
+
+  it("prints Symbol Grid solving guidance at a readable eight-point size", () => {
+    const printCss = readFileSync("app/print.css", "utf8");
+
+    expect(printCss).toMatch(
+      /\.symbol-grid-palette p\s*{[^}]*font-size:\s*8pt;/,
+    );
+  });
 });

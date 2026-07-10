@@ -16,6 +16,7 @@
     background: #fff !important;
   }
 
+  .skip-link,
   .site-header-band,
   .back-link,
   .site-footer,
@@ -159,7 +160,7 @@
 
   .symbol-grid-palette p {
     margin: 0 0 0.025in;
-    font-size: 6pt;
+    font-size: 8pt;
     line-height: 1;
     white-space: nowrap;
   }
