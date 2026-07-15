@@ -52,7 +52,7 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
   );
 });
 
-test("emits host-aware social metadata without an invalid preview card", async () => {
+test("emits host-aware social metadata with the validated preview card", async () => {
   const response = await render("/", {
     origin: "https://worksheets.example/",
     headers: {
@@ -77,10 +77,25 @@ test("emits host-aware social metadata without an invalid preview card", async (
   );
   assert.match(
     html,
-    /<meta(?=[^>]*\bname=["']twitter:card["'])(?=[^>]*\bcontent=["']summary["'])[^>]*>/i,
+    /<meta(?=[^>]*\bproperty=["']og:image["'])(?=[^>]*\bcontent=["']https:\/\/worksheets\.example\/og\.png["'])[^>]*>/i,
   );
-  assert.doesNotMatch(html, /(?:property|name)=["'](?:og|twitter):image["']/i);
-  await assert.rejects(access(new URL("../public/og.png", import.meta.url)));
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:image:width["'])(?=[^>]*\bcontent=["']1730["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:image:height["'])(?=[^>]*\bcontent=["']909["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']twitter:card["'])(?=[^>]*\bcontent=["']summary_large_image["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']twitter:image["'])(?=[^>]*\bcontent=["']https:\/\/worksheets\.example\/og\.png["'])[^>]*>/i,
+  );
+  await access(new URL("../public/og.png", import.meta.url));
 });
 
 test("derives the social origin from Host when forwarding headers are absent", async () => {

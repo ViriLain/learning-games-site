@@ -65,7 +65,7 @@ describe("landing page", () => {
     ).toHaveAttribute("href", "/kenken");
   });
 
-  it("publishes product metadata without starter preview language", () => {
+  it("publishes validated product social metadata", () => {
     const metadata = metadataForOrigin(new URL("https://worksheets.example/"));
 
     expect(metadata.title).toBe(
@@ -74,8 +74,10 @@ describe("landing page", () => {
     expect(metadata.description).toMatch(/teachers.*printable worksheets/i);
 
     const serializedMetadata = JSON.stringify(metadata);
-    expect(serializedMetadata).toContain('"card":"summary"');
-    expect(serializedMetadata).not.toContain("og.png");
+    expect(serializedMetadata).toContain('"card":"summary_large_image"');
+    expect(serializedMetadata).toContain('"url":"/og.png"');
+    expect(serializedMetadata).toContain('"width":1730');
+    expect(serializedMetadata).toContain('"height":909');
     expect(serializedMetadata).not.toMatch(
       /Starter Project|Your site is taking shape|codex-preview/i,
     );

@@ -6,6 +6,12 @@ import "./print.css";
 const title = "Puzzle Worksheets | Printable Math Puzzles";
 const description =
   "Teachers can generate fresh printable worksheets for Symbol Grid and KenKen math puzzles.";
+const socialImage = {
+  url: "/og.png",
+  width: 1730,
+  height: 909,
+  alt: "Puzzle Worksheets — fresh printable math puzzles with zero prep",
+};
 
 function firstForwardedValue(value: string | null): string | undefined {
   return value?.split(",", 1)[0]?.trim() || undefined;
@@ -58,11 +64,13 @@ export function metadataForOrigin(origin: URL): Metadata {
       description,
       siteName: "Puzzle Worksheets",
       url: origin,
+      images: [socialImage],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title,
       description,
+      images: [socialImage],
     },
   };
 }
