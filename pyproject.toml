@@ -20,8 +20,15 @@ dev = [
     "ruff==0.15.1",
 ]
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.package-data]
 symbol_grid = ["templates/*.html", "static/*.css"]
+
+[tool.setuptools.packages.find]
+include = ["symbol_grid*"]
+namespaces = false
 
 [tool.ruff]
 target-version = "py311"

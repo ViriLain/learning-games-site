@@ -23,3 +23,7 @@ venv/
 
 # OS
 .DS_Store
+# Local AI tooling and planning artifacts
+.codex/
+AGENTS.md
+.nightshift-plan
