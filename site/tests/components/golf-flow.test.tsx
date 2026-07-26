@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ErrorInfo, ReactNode } from "react";
@@ -212,8 +213,15 @@ describe("Golf generator flow", () => {
     await screen.findByRole("heading", {
       name: "Golf course · Par 4 · 3 holes",
     });
-    expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(screen.getAllByRole("img", { name: /Hole \d, Par 4/i }))
+    const holes = screen.getByRole("region", {
+      name: "Printable Golf holes",
+    });
+    const holeArticles = within(holes).getAllByRole("article");
+    expect(holeArticles).toHaveLength(3);
+    for (const article of holeArticles) {
+      expect(article).toHaveClass("golf-hole-page");
+    }
+    expect(within(holes).getAllByRole("img", { name: /Hole \d, Par 4/i }))
       .toHaveLength(3);
   });
 
@@ -362,6 +370,8 @@ describe("Golf generator flow", () => {
 
   it.each([
     ["zero", []],
+    ["sparse one-slot", Array<GolfCourse>(1)],
+    ["undefined one-slot", [undefined] as unknown as readonly GolfCourse[]],
     ["two", [fixtureCourse(), fixtureCourse()]],
   ])("rejects a successful %s-course result at the route boundary", async (
     _case,

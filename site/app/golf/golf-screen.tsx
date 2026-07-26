@@ -30,7 +30,10 @@ export interface GolfScreenProps {
 function requireOneCourse(
   result: Result<readonly GolfCourse[], GolfGenerationFailure>,
 ): Result<readonly GolfCourse[], GolfGenerationFailure> {
-  if (result.ok && result.value.length !== 1) {
+  const course: GolfCourse | undefined = result.ok
+    ? result.value[0]
+    : undefined;
+  if (result.ok && (result.value.length !== 1 || course === undefined)) {
     throw new RangeError("Golf generation must return exactly one course.");
   }
   return result;
