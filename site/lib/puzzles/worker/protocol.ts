@@ -86,36 +86,19 @@ export type GenerationWorkerRequestInput =
       "id" | "type"
     >;
 
+function assertNeverRequest(request: never): never {
+  throw new Error(
+    `Unsupported generation Worker request: ${String(request)}.`,
+  );
+}
+
 export function executeGenerationRequest(
   request: GenerationWorkerRequest,
 ): GenerationWorkerResponse {
-  if (request.puzzleType === "golf") {
-    const result = generateGolfCourse(request.identity);
+  switch (request.puzzleType) {
+    case "golf": {
+      const result = generateGolfCourse(request.identity);
 
-    if (!result.ok) {
-      return {
-        id: request.id,
-        type: "result",
-        puzzleType: request.puzzleType,
-        result,
-      };
-    }
-
-    return {
-      id: request.id,
-      type: "result",
-      puzzleType: request.puzzleType,
-      result: { ok: true, value: [result.value] },
-    };
-  }
-
-  const random = createSeededRandom(request.seed);
-
-  if (request.puzzleType === "symbol-grid") {
-    const puzzles: SymbolGridPuzzle[] = [];
-
-    for (let index = 0; index < request.count; index += 1) {
-      const result = generateSymbolGrid(request.settings, random);
       if (!result.ok) {
         return {
           id: request.id,
@@ -124,36 +107,63 @@ export function executeGenerationRequest(
           result,
         };
       }
-      puzzles.push(result.value);
-    }
 
-    return {
-      id: request.id,
-      type: "result",
-      puzzleType: request.puzzleType,
-      result: { ok: true, value: puzzles },
-    };
-  }
-
-  const puzzles: KenKenPuzzle[] = [];
-
-  for (let index = 0; index < request.count; index += 1) {
-    const result = generateKenKen(request.settings, random);
-    if (!result.ok) {
       return {
         id: request.id,
         type: "result",
         puzzleType: request.puzzleType,
-        result,
+        result: { ok: true, value: [result.value] },
       };
     }
-    puzzles.push(result.value);
-  }
+    case "symbol-grid": {
+      const random = createSeededRandom(request.seed);
+      const puzzles: SymbolGridPuzzle[] = [];
 
-  return {
-    id: request.id,
-    type: "result",
-    puzzleType: request.puzzleType,
-    result: { ok: true, value: puzzles },
-  };
+      for (let index = 0; index < request.count; index += 1) {
+        const result = generateSymbolGrid(request.settings, random);
+        if (!result.ok) {
+          return {
+            id: request.id,
+            type: "result",
+            puzzleType: request.puzzleType,
+            result,
+          };
+        }
+        puzzles.push(result.value);
+      }
+
+      return {
+        id: request.id,
+        type: "result",
+        puzzleType: request.puzzleType,
+        result: { ok: true, value: puzzles },
+      };
+    }
+    case "kenken": {
+      const random = createSeededRandom(request.seed);
+      const puzzles: KenKenPuzzle[] = [];
+
+      for (let index = 0; index < request.count; index += 1) {
+        const result = generateKenKen(request.settings, random);
+        if (!result.ok) {
+          return {
+            id: request.id,
+            type: "result",
+            puzzleType: request.puzzleType,
+            result,
+          };
+        }
+        puzzles.push(result.value);
+      }
+
+      return {
+        id: request.id,
+        type: "result",
+        puzzleType: request.puzzleType,
+        result: { ok: true, value: puzzles },
+      };
+    }
+    default:
+      return assertNeverRequest(request);
+  }
 }

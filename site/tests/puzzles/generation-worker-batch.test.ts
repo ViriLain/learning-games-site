@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateGolfCourse } from "../../lib/puzzles/golf/generate";
 import { KENKEN_PRESETS } from "../../lib/puzzles/kenken/config";
 import { SYMBOL_GRID_PRESETS } from "../../lib/puzzles/symbol-grid/config";
-import type { GenerationWorkerResponse } from "../../lib/puzzles/worker/protocol";
+import type { GenerationWorkerClient } from "../../lib/puzzles/worker/client";
+import type {
+  GenerationWorkerRequestInput,
+  GenerationWorkerResponse,
+} from "../../lib/puzzles/worker/protocol";
 
 const GOLF_IDENTITY = {
   generatorVersion: 1,
@@ -20,7 +24,7 @@ if (!golfGeneration.ok) {
 const GOLF_COURSE = golfGeneration.value;
 
 const workerMocks = vi.hoisted(() => {
-  const clientQueue: Array<Record<string, unknown>> = [];
+  const clientQueue: GenerationWorkerClient[] = [];
   return {
     clientQueue,
     createGenerationWorkerClient: vi.fn(() => {
@@ -65,14 +69,13 @@ afterEach(() => {
 
 describe("shared generation Worker lifecycle", () => {
   it("forwards a Golf identity without generating another seed", async () => {
-    const generate = vi.fn(async () => {
-      return {
-        id: 1,
-        type: "result",
-        puzzleType: "golf",
-        result: { ok: true, value: [GOLF_COURSE] },
-      } as GenerationWorkerResponse;
-    });
+    const response = {
+      id: 1,
+      type: "result",
+      puzzleType: "golf",
+      result: { ok: true, value: [GOLF_COURSE] },
+    } satisfies GenerationWorkerResponse;
+    const generate = vi.fn(async () => response);
     workerMocks.clientQueue.push({ generate, dispose: vi.fn() });
     const { generateGolfCourseInWorker } = await loadBatchModule();
 
@@ -130,18 +133,39 @@ describe("shared generation Worker lifecycle", () => {
         }),
     );
     const recoveredGenerate = vi.fn(
-      async (input: {
-        readonly puzzleType: "symbol-grid" | "kenken" | "golf";
-      }) =>
-        ({
-          id: 1,
-          type: "result",
-          puzzleType: input.puzzleType,
-          result: {
-            ok: true,
-            value: input.puzzleType === "golf" ? [GOLF_COURSE] : [],
-          },
-        }) as GenerationWorkerResponse,
+      async (
+        input: GenerationWorkerRequestInput,
+      ): Promise<GenerationWorkerResponse> => {
+        switch (input.puzzleType) {
+          case "symbol-grid":
+            return {
+              id: 1,
+              type: "result",
+              puzzleType: "symbol-grid",
+              result: { ok: true, value: [] },
+            } satisfies GenerationWorkerResponse;
+          case "kenken":
+            return {
+              id: 1,
+              type: "result",
+              puzzleType: "kenken",
+              result: { ok: true, value: [] },
+            } satisfies GenerationWorkerResponse;
+          case "golf":
+            return {
+              id: 1,
+              type: "result",
+              puzzleType: "golf",
+              result: { ok: true, value: [GOLF_COURSE] },
+            } satisfies GenerationWorkerResponse;
+          default: {
+            const unsupportedInput: never = input;
+            throw new Error(
+              `Unsupported Worker test input: ${String(unsupportedInput)}.`,
+            );
+          }
+        }
+      },
     );
     const failedTerminate = vi.fn();
     const recoveredTerminate = vi.fn();
