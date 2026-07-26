@@ -296,15 +296,13 @@ export function validateGolfSelection(
 > {
   const selection = normalizeInput(input);
   const errors: ValidationError<GolfSelectionField>[] = [];
+  const seed =
+    typeof selection.seed === "string" ? selection.seed : undefined;
 
   const parsedSeed =
-    typeof selection.seed === "string"
-      ? parseGolfCourseInput(selection.seed, 3, 1)
-      : undefined;
+    seed === undefined ? undefined : parseGolfCourseInput(seed, 3, 1);
   const parsedSeedWithSecondFallback =
-    typeof selection.seed === "string"
-      ? parseGolfCourseInput(selection.seed, 5, 9)
-      : undefined;
+    seed === undefined ? undefined : parseGolfCourseInput(seed, 5, 9);
 
   if (
     parsedSeed?.ok &&
@@ -334,15 +332,16 @@ export function validateGolfSelection(
     });
   }
 
-  if (errors.length > 0 || par === undefined || holeCount === undefined) {
+  if (
+    errors.length > 0 ||
+    par === undefined ||
+    holeCount === undefined ||
+    seed === undefined
+  ) {
     return { ok: false, error: errors };
   }
 
-  const courseIdentity = parseGolfCourseInput(
-    selection.seed as string,
-    par,
-    holeCount,
-  );
+  const courseIdentity = parseGolfCourseInput(seed, par, holeCount);
   return courseIdentity.ok
     ? { ok: true, value: courseIdentity.value }
     : {
