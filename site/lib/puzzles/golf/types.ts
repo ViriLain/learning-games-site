@@ -112,9 +112,6 @@ export type GolfCandidateRejection =
       readonly reasons: readonly GolfCandidateFeatureIssue[];
     }
   | {
-      readonly code: "unsolvable";
-    }
-  | {
       readonly code: "wrong_par";
       readonly expectedPar: GolfPar;
       readonly actualPar: number;

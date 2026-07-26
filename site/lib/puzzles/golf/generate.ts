@@ -90,16 +90,6 @@ export function validateGolfCandidate(
     };
   }
 
-  const solution = solveGolfHole(layout, solverNodeBudget);
-  if (solution === null) {
-    return {
-      ok: false,
-      error: {
-        code: "unsolvable",
-      },
-    };
-  }
-
   if (!hasPuttOnlyRoute(layout)) {
     return {
       ok: false,
@@ -108,6 +98,13 @@ export function validateGolfCandidate(
         reasons: ["no_putt_route"],
       },
     };
+  }
+
+  const solution = solveGolfHole(layout, solverNodeBudget);
+  if (solution === null) {
+    throw new Error(
+      "Golf solver returned no solution after putt-only connectivity was established.",
+    );
   }
 
   if (solution.length !== expectedPar) {

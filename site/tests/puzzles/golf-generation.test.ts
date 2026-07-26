@@ -134,7 +134,7 @@ function wrongParLayout(): GolfHoleLayout {
   };
 }
 
-function unsolvableLayout(): GolfHoleLayout {
+function noPuttRouteLayout(): GolfHoleLayout {
   const tee = { column: 4, row: 4 };
   const waterPatches = [
     patch("water", 4, 6),
@@ -297,7 +297,12 @@ describe("generateGolfCourse", () => {
         ...hole.slopes.map(({ position }) => position),
       ];
       const pointKeys = pointFeatures.map(coordinateKey);
+      const endpointDistance = chebyshevDistance(hole.tee, hole.hole);
 
+      expect(hole.par).toBe(par);
+      expect(hole.tee.row).toBeLessThan(hole.hole.row);
+      expect(endpointDistance).toBeGreaterThanOrEqual(3 * par - 2);
+      expect(endpointDistance).toBeLessThanOrEqual(3 * par);
       expect(effectiveTerrainCount(hole, "fairway")).toBeGreaterThanOrEqual(5);
       expect(effectiveTerrainCount(hole, "sand")).toBeGreaterThanOrEqual(2);
       expect(effectiveTerrainCount(hole, "water")).toBeGreaterThanOrEqual(3);
@@ -478,11 +483,12 @@ describe("validateGolfCandidate", () => {
     });
   });
 
-  it("classifies a statically valid but Speed-unsolvable candidate", () => {
-    expect(validateGolfCandidate(unsolvableLayout(), 3)).toEqual({
+  it("rejects an otherwise valid candidate with no putt-only route", () => {
+    expect(validateGolfCandidate(noPuttRouteLayout(), 3)).toEqual({
       ok: false,
       error: {
-        code: "unsolvable",
+        code: "invalid_features",
+        reasons: ["no_putt_route"],
       },
     });
   });
