@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -13,9 +13,15 @@ afterEach(() => {
 });
 
 function renderForm(overrides: Partial<React.ComponentProps<typeof GolfForm>> = {}) {
-  const onGenerate = vi.fn();
-  const createSeed = vi.fn(() => "golf-a4c91e2b");
-  render(<GolfForm createSeed={createSeed} onGenerate={onGenerate} {...overrides} />);
+  const onGenerate = overrides.onGenerate ?? vi.fn();
+  const createSeed = overrides.createSeed ?? vi.fn(() => "golf-a4c91e2b");
+  render(
+    <GolfForm
+      {...overrides}
+      createSeed={createSeed}
+      onGenerate={onGenerate}
+    />,
+  );
   return { createSeed, onGenerate };
 }
 
@@ -64,11 +70,12 @@ it("uses a fresh generated seed for a blank valid submission", async () => {
 
 it("uses selected settings for raw seed text", async () => {
   const user = userEvent.setup();
-  const { onGenerate } = renderForm();
+  const { createSeed, onGenerate } = renderForm();
   await user.type(screen.getByLabelText(/optional seed\/course code/i), "family-night");
 
   await user.click(screen.getByRole("button", { name: /generate worksheet/i }));
 
+  expect(createSeed).not.toHaveBeenCalled();
   expect(onGenerate).toHaveBeenCalledWith({
     identity: expect.objectContaining({ courseCode: "g1-p4-h1:family-night" }),
     includeAnswerKey: true,
@@ -77,7 +84,7 @@ it("uses selected settings for raw seed text", async () => {
 
 it("uses embedded complete-code settings immediately and updates the selected controls", async () => {
   const user = userEvent.setup();
-  const { onGenerate } = renderForm();
+  const { createSeed, onGenerate } = renderForm();
   await user.type(
     screen.getByLabelText(/optional seed\/course code/i),
     "g1-p5-h9:family-night",
@@ -85,6 +92,7 @@ it("uses embedded complete-code settings immediately and updates the selected co
 
   await user.click(screen.getByRole("button", { name: /generate worksheet/i }));
 
+  expect(createSeed).not.toHaveBeenCalled();
   expect(onGenerate).toHaveBeenCalledWith({
     identity: expect.objectContaining({ courseCode: "g1-p5-h9:family-night", holeCount: 9, par: 5 }),
     includeAnswerKey: true,
@@ -146,9 +154,11 @@ it("does no work when disabled", async () => {
     expect(fieldset).toBeDisabled();
   }
   expect(screen.getByLabelText(/optional seed\/course code/i)).toBeDisabled();
-  expect(screen.getByRole("button", { name: /generate worksheet/i })).toBeDisabled();
+  const submitButton = screen.getByRole("button", { name: /generate worksheet/i });
+  expect(submitButton).toBeDisabled();
 
-  await user.click(screen.getByRole("button", { name: /generate worksheet/i }));
+  await user.click(submitButton);
+  fireEvent.submit(submitButton.closest("form")!);
   expect(createSeed).not.toHaveBeenCalled();
   expect(onGenerate).not.toHaveBeenCalled();
 });
@@ -164,8 +174,16 @@ it("generates a new seed for every blank submission", async () => {
   await user.click(screen.getByRole("button", { name: /generate worksheet/i }));
 
   expect(createSeed).toHaveBeenCalledTimes(2);
-  expect(onGenerate.mock.calls.map(([request]) => request.identity.seed)).toEqual([
-    "golf-a4c91e2b",
-    "golf-b3d02f1c",
-  ]);
+  expect(onGenerate).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({
+      identity: expect.objectContaining({ seed: "golf-a4c91e2b" }),
+    }),
+  );
+  expect(onGenerate).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({
+      identity: expect.objectContaining({ seed: "golf-b3d02f1c" }),
+    }),
+  );
 });
