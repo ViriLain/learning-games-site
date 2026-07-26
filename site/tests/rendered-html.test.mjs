@@ -40,7 +40,7 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
   );
   assert.match(
     html,
-    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Teachers can generate fresh printable worksheets for Symbol Grid and KenKen math puzzles\.["'])[^>]*>/i,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Teachers can generate fresh printable worksheets for Symbol Grid, KenKen, and Golf math puzzles\.["'])[^>]*>/i,
   );
   assert.match(html, /Printable math puzzles/);
   assert.match(html, /Teachers, tutors, and grown-ups/);

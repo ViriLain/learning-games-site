@@ -5,7 +5,7 @@ import "./print.css";
 
 const title = "Puzzle Worksheets | Printable Math Puzzles";
 const description =
-  "Teachers can generate fresh printable worksheets for Symbol Grid and KenKen math puzzles.";
+  "Teachers can generate fresh printable worksheets for Symbol Grid, KenKen, and Golf math puzzles.";
 const socialImage = {
   url: "/og.png",
   width: 1730,

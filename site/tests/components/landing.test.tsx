@@ -8,6 +8,7 @@ afterEach(cleanup);
 
 import { metadataForOrigin } from "../../app/layout";
 import Home from "../../app/page";
+import { PuzzleCard } from "../../components/puzzle-card";
 
 describe("landing page", () => {
   it("identifies the printable worksheet product and its adult audience", () => {
@@ -45,9 +46,12 @@ describe("landing page", () => {
     expect(homeLink).toHaveFocus();
   });
 
-  it("uses semantic headings and links for both puzzle choices", () => {
+  it("uses semantic headings and links for all three puzzle choices", () => {
     render(<Home />);
 
+    expect(
+      screen.getByText("Three ways to stretch a brain"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "Choose a puzzle" }),
     ).toBeInTheDocument();
@@ -58,11 +62,40 @@ describe("landing page", () => {
       screen.getByRole("heading", { level: 3, name: "KenKen" }),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole("heading", { level: 3, name: "Golf" }),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("link", { name: /make a symbol grid/i }),
     ).toHaveAttribute("href", "/symbol-grid");
     expect(
       screen.getByRole("link", { name: /make a kenken/i }),
     ).toHaveAttribute("href", "/kenken");
+    expect(
+      screen.getByRole("link", { name: /make a golf course/i }),
+    ).toHaveAttribute("href", "/golf");
+  });
+
+  it("selects the compact Golf preview and green card accent", () => {
+    const { container } = render(
+      <PuzzleCard
+        accent="green"
+        description="Plot a route from tee to hole."
+        href="/golf"
+        linkLabel="Make a Golf course"
+        puzzleType="golf"
+        title="Golf"
+      />,
+    );
+
+    expect(container.querySelector(".puzzle-card--green")).not.toBeNull();
+    expect(container.querySelector(".golf-preview")).not.toBeNull();
+    expect(
+      container.querySelectorAll(".golf-preview__grid-dot").length,
+    ).toBeGreaterThan(0);
+    expect(container.querySelector(".golf-preview__tee")).not.toBeNull();
+    expect(container.querySelector(".golf-preview__hole")).not.toBeNull();
+    expect(container.querySelector(".golf-preview__terrain")).not.toBeNull();
+    expect(container.querySelector(".golf-preview__slope")).not.toBeNull();
   });
 
   it("publishes validated product social metadata", () => {
@@ -72,6 +105,7 @@ describe("landing page", () => {
       "Puzzle Worksheets | Printable Math Puzzles",
     );
     expect(metadata.description).toMatch(/teachers.*printable worksheets/i);
+    expect(metadata.description).toMatch(/Symbol Grid.*KenKen.*Golf/i);
 
     const serializedMetadata = JSON.stringify(metadata);
     expect(serializedMetadata).toContain('"card":"summary_large_image"');
