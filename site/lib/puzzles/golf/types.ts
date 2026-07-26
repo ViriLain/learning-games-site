@@ -15,6 +15,29 @@ export interface GolfCoordinate {
   readonly row: number;
 }
 
+export interface GolfTerrainPatch {
+  readonly terrain: Exclude<GolfTerrain, "rough">;
+  readonly center: GolfCoordinate;
+  readonly radiusColumns: number;
+  readonly radiusRows: number;
+}
+
+export interface GolfSlope {
+  readonly position: GolfCoordinate;
+  readonly direction: GolfDirection;
+}
+
+export interface GolfHoleLayout {
+  readonly width: number;
+  readonly height: number;
+  readonly tee: GolfCoordinate;
+  readonly hole: GolfCoordinate;
+  readonly terrainPatches: readonly GolfTerrainPatch[];
+  readonly trees: readonly GolfCoordinate[];
+  readonly slopes: readonly GolfSlope[];
+  readonly par: GolfPar;
+}
+
 export interface GolfCourseIdentity {
   readonly generatorVersion: GolfGeneratorVersion;
   readonly par: GolfPar;

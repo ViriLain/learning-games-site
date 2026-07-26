@@ -1,0 +1,160 @@
+import type {
+  GolfCoordinate,
+  GolfHoleLayout,
+  GolfSlope,
+  GolfTerrain,
+  GolfTerrainPatch,
+} from "./types";
+
+const TERRAIN_PRECEDENCE: Readonly<Record<GolfTerrain, number>> = {
+  rough: 0,
+  fairway: 1,
+  sand: 2,
+  water: 3,
+};
+
+export function coordinateKey(coordinate: GolfCoordinate): string {
+  assertCoordinate(coordinate);
+  return `${coordinate.column},${coordinate.row}`;
+}
+
+export function sameCoordinate(
+  first: GolfCoordinate,
+  second: GolfCoordinate,
+): boolean {
+  assertCoordinate(first);
+  assertCoordinate(second);
+  return first.column === second.column && first.row === second.row;
+}
+
+export function isInBounds(
+  layout: Pick<GolfHoleLayout, "width" | "height">,
+  coordinate: GolfCoordinate,
+): boolean {
+  assertPositiveSafeInteger(layout.width, "Golf layout width");
+  assertPositiveSafeInteger(layout.height, "Golf layout height");
+  assertCoordinate(coordinate);
+
+  return (
+    coordinate.column >= 0 &&
+    coordinate.column < layout.width &&
+    coordinate.row >= 0 &&
+    coordinate.row < layout.height
+  );
+}
+
+export function pointInPatch(
+  coordinate: GolfCoordinate,
+  patch: GolfTerrainPatch,
+): boolean {
+  assertCoordinate(coordinate);
+  assertCoordinate(patch.center);
+  assertPositiveSafeInteger(patch.radiusColumns, "Golf patch column radius");
+  assertPositiveSafeInteger(patch.radiusRows, "Golf patch row radius");
+
+  const deltaColumn = safeSubtract(coordinate.column, patch.center.column);
+  const deltaRow = safeSubtract(coordinate.row, patch.center.row);
+  const columnRadiusSquared = safeMultiply(
+    patch.radiusColumns,
+    patch.radiusColumns,
+  );
+  const rowRadiusSquared = safeMultiply(patch.radiusRows, patch.radiusRows);
+  const left = safeAdd(
+    safeMultiply(safeMultiply(deltaColumn, deltaColumn), rowRadiusSquared),
+    safeMultiply(safeMultiply(deltaRow, deltaRow), columnRadiusSquared),
+  );
+  const right = safeMultiply(columnRadiusSquared, rowRadiusSquared);
+
+  return left <= right;
+}
+
+export function terrainAt(
+  layout: GolfHoleLayout,
+  coordinate: GolfCoordinate,
+): GolfTerrain | "tee" {
+  if (sameCoordinate(coordinate, layout.tee)) {
+    return "tee";
+  }
+
+  let terrain: GolfTerrain = "rough";
+  for (const patch of layout.terrainPatches) {
+    if (
+      pointInPatch(coordinate, patch) &&
+      TERRAIN_PRECEDENCE[patch.terrain] > TERRAIN_PRECEDENCE[terrain]
+    ) {
+      terrain = patch.terrain;
+    }
+  }
+
+  return terrain;
+}
+
+export function treeAt(layout: GolfHoleLayout, coordinate: GolfCoordinate): boolean {
+  return layout.trees.some((tree) => sameCoordinate(tree, coordinate));
+}
+
+export function slopeAt(
+  layout: GolfHoleLayout,
+  coordinate: GolfCoordinate,
+): GolfSlope | undefined {
+  return layout.slopes.find((slope) => sameCoordinate(slope.position, coordinate));
+}
+
+export function formatGolfCoordinate(coordinate: GolfCoordinate): string {
+  assertCoordinate(coordinate);
+  if (coordinate.column < 0 || coordinate.row < 0) {
+    throw new RangeError("Golf spreadsheet coordinates must be non-negative.");
+  }
+
+  const oneBasedColumn = safeAdd(coordinate.column, 1);
+  return `${spreadsheetColumnName(oneBasedColumn)}${safeAdd(coordinate.row, 1)}`;
+}
+
+function spreadsheetColumnName(oneBasedColumn: number): string {
+  let remaining = oneBasedColumn;
+  let name = "";
+
+  while (remaining > 0) {
+    const remainder = (remaining - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    remaining = Math.floor((remaining - 1) / 26);
+  }
+
+  return name;
+}
+
+function assertCoordinate(coordinate: GolfCoordinate): void {
+  assertSafeInteger(coordinate.column, "Golf coordinate column");
+  assertSafeInteger(coordinate.row, "Golf coordinate row");
+}
+
+function assertPositiveSafeInteger(value: number, label: string): void {
+  assertSafeInteger(value, label);
+  if (value <= 0) {
+    throw new RangeError(`${label} must be positive.`);
+  }
+}
+
+function assertSafeInteger(value: number, label: string): void {
+  if (!Number.isSafeInteger(value)) {
+    throw new RangeError(`${label} must be a safe integer.`);
+  }
+}
+
+function safeAdd(first: number, second: number): number {
+  const result = first + second;
+  assertSafeInteger(result, "Golf integer geometry result");
+  return result;
+}
+
+function safeSubtract(first: number, second: number): number {
+  const result = first - second;
+  assertSafeInteger(result, "Golf integer geometry result");
+  return result;
+}
+
+function safeMultiply(first: number, second: number): number {
+  const result = first * second;
+  assertSafeInteger(result, "Golf integer geometry result");
+  return result;
+}
