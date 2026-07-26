@@ -1,3 +1,5 @@
+import type { Result } from "../result";
+
 export type GolfPar = 3 | 4 | 5;
 
 export type GolfHoleCount = 1 | 3 | 6 | 9;
@@ -76,6 +78,58 @@ export interface GolfCourseIdentity {
   readonly seed: string;
   readonly courseCode: string;
 }
+
+export interface GolfHole extends GolfHoleLayout {
+  readonly holeNumber: number;
+  readonly solution: readonly GolfStroke[];
+}
+
+export interface GolfCourse extends GolfCourseIdentity {
+  readonly holes: readonly GolfHole[];
+}
+
+export type GolfCandidateFeatureIssue =
+  | "invalid_dimensions"
+  | "invalid_par"
+  | "invalid_terrain_patch"
+  | "invalid_point_feature"
+  | "duplicate_point_feature"
+  | "invalid_endpoint_placement"
+  | "insufficient_fairway"
+  | "insufficient_sand"
+  | "insufficient_water"
+  | "insufficient_trees"
+  | "insufficient_slopes"
+  | "tee_not_on_rough"
+  | "illegal_hole"
+  | "feature_too_close_to_endpoint"
+  | "invalid_slope_exit"
+  | "no_putt_route";
+
+export type GolfCandidateRejection =
+  | {
+      readonly code: "invalid_features";
+      readonly reasons: readonly GolfCandidateFeatureIssue[];
+    }
+  | {
+      readonly code: "unsolvable";
+    }
+  | {
+      readonly code: "wrong_par";
+      readonly expectedPar: GolfPar;
+      readonly actualPar: number;
+    };
+
+export interface GolfGenerationFailure {
+  readonly code: "retry_exhausted";
+  readonly seed: string;
+  readonly holeNumber: number;
+  readonly par: GolfPar;
+  readonly attempts: number;
+  readonly message: string;
+}
+
+export type GolfGenerationResult = Result<GolfCourse, GolfGenerationFailure>;
 
 export type GolfSeedFailure =
   | { readonly code: "invalid_seed" }
