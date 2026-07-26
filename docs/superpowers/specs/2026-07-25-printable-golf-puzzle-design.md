@@ -37,8 +37,13 @@ implementation and will not receive a parallel Golf port.
 - Landing directly on a slope moves the ball one additional grid space in the
   caret's direction. The roll is part of the same stroke.
 - A stroke completes the hole when it reaches the hole exactly or reaches the
-  grid point one space beyond the hole on the same line. Completion is checked
-  at the hole, before evaluating the unused overshoot point as a landing point.
+  grid point exactly one space beyond the hole on the same line. A stroke that
+  passes the hole and ends two or more spaces beyond it does not complete the
+  hole, though it may otherwise be a legal stroke.
+- A one-space overshoot route step stores the requested landing point beyond
+  the hole, resolves the terminal position to the hole coordinate, and marks
+  the step as an overshoot. Completion is checked at the hole before evaluating
+  the unused overshoot point as a landing point.
 - The tee is a special starting point, not fairway or sand. Dice Golf applies
   no terrain distance modifier at the tee. Speed Golf allows an iron or putter
   from the tee, not a driver.
@@ -74,13 +79,15 @@ implementation and will not receive a parallel Golf port.
 
 - The selected par applies to every generated hole in the course.
 - Record strokes and score to par for each hole.
-- The course scorecard totals par, strokes, and score to par.
+- The course scorecard has separate Dice Golf and Speed Golf stroke/score
+  columns, allowing one or both modes to be recorded. Each mode totals par,
+  strokes, and score to par independently.
 - Six Dice Golf mulligans are shared across the course regardless of hole
   count, matching the source rules.
 
 ## Seed Contract
 
-The form accepts an optional seed or reproduction code with these rules:
+The form accepts an optional seed or complete course code with these rules:
 
 - Trim leading and trailing whitespace.
 - Normalize Unicode to NFC.
@@ -97,18 +104,30 @@ UTF-8 FNV-1a hash. Derive each hole independently by hashing
 `<course-seed>#<one-based-hole-number>`. Adding more holes therefore preserves
 all previously generated holes for the same seed and par.
 
-Generator version 1 uses the reproduction-code format `v1:<normalized-seed>`.
-Submitting an unversioned seed such as `family-night` selects the current
-generator and resolves to the printable code `v1:family-night`. Submitting a
-versioned code dispatches to that version. Blank generation similarly resolves
-to a code such as `v1:golf-a4c91e2b`.
+Generator version 1 uses the complete course-code format
+`g1-p<par>-h<hole-count>:<normalized-seed>`, for example
+`g1-p4-h6:family-night`. The identity includes generator version, par, hole
+count, and seed.
 
-Print both the seed and complete reproduction code on all course materials.
-The version prefix is part of the reproduction identity but not part of the
-seed hash. The initial implementation contains a version-dispatch boundary
-with generator version 1. Future generation changes must add a new version and
-retain dispatch for prior versions rather than silently changing existing
-course codes. Unsupported versions produce a field-level error.
+Submitting an unversioned seed such as `family-night` uses the currently
+selected par and hole count and resolves to a complete code. Blank generation
+similarly resolves to a code such as `g1-p4-h6:golf-a4c91e2b`. Submitting a
+complete course code uses the embedded par and hole count, updates those form
+controls before generation, and dispatches to the embedded generator version.
+
+Parse a value as a course code only when it matches the complete, anchored
+prefix `g<positive-integer>-p<3|4|5>-h<1|3|6|9>:`. Split at the first colon, so
+the normalized seed may itself contain colons. An empty seed after the prefix
+is invalid. The 64-code-point limit applies to the normalized seed, not the
+prefix. A string that merely resembles part of a prefix remains an ordinary
+seed. A syntactically complete code with an unsupported version is an error and
+never falls back to the current generator.
+
+Print both the seed and complete course code on all course materials. The
+prefix is part of the reproduction identity but not part of the seed hash. The
+initial implementation contains a version-dispatch boundary with generator
+version 1. Future generation changes must add a new version and retain dispatch
+for prior versions rather than silently changing existing course codes.
 
 ## Course Model
 
@@ -125,7 +144,6 @@ Create focused modules under `site/lib/puzzles/golf/`:
 
 A hole contains:
 
-- generator version;
 - grid width and height;
 - tee and hole coordinates;
 - ordered terrain patches;
@@ -138,8 +156,9 @@ Terrain patches are ellipses or overlapping ellipse chains expressed in grid
 coordinates. The same patches determine both point-level gameplay terrain and
 the organic SVG shapes behind the grid. Terrain precedence is water, sand,
 fairway, rough. Trees and slopes are point features layered over terrain. The
-course owns the generator version, normalized seed, and printable reproduction
-code. Tee placement must resolve to rough before its special tee state is
+course owns the generator version, normalized seed, selected par, hole count,
+and printable course code. Holes do not independently select generator
+versions. Tee placement must resolve to rough before its special tee state is
 applied. Slope-point terrain is visual only because a slope is never a starting
 state.
 
@@ -162,14 +181,30 @@ For each hole:
 1. Seed a dedicated random source from the course seed and hole number.
 2. Place tee and hole far enough apart for the selected par.
 3. Construct a candidate terrain layout with a connected intended corridor,
-   fairway patches, rough, sand, water, trees, and zero or more slopes.
+   fairway patches, rough, sand, water, trees, and slopes.
 4. Preserve at least one putt-connected route for Dice Golf.
 5. Run the Speed Golf breadth-first solver with the complete movement rules.
 6. Accept only a candidate whose shortest route is exactly the selected par.
-7. Reject candidates with unreachable feature states, slope exits onto another
-   slope or an illegal point, fairway/sand under the tee, or illegible feature
-   collisions.
+7. Apply the explicit feature and legibility acceptance criteria below.
 8. Retry deterministically, up to 250 candidates per hole.
+
+Every accepted hole must satisfy all of these criteria:
+
+- contain at least one fairway patch covering five grid points, one sand patch
+  covering two grid points, one water patch covering three grid points, four
+  trees, and one slope;
+- keep tee, hole, tree, and slope coordinates distinct and in bounds;
+- place the tee on underlying rough and the hole on a legal non-tree,
+  non-water point;
+- keep trees and slopes at least one grid space away from the tee and hole;
+- give every slope an in-bounds, non-tree, non-water, non-slope exit;
+- preserve a putt-connected Dice Golf route;
+- produce a shortest Speed Golf solution exactly equal to the selected par.
+
+Terrain patches may overlap because the documented precedence resolves their
+gameplay and visual result. Point-feature collisions are never allowed. No
+other undefined "feature reachability" or subjective legibility test is part
+of candidate acceptance.
 
 The solver explores coordinates as states and legal strokes as unit-cost
 edges. Direction and club iteration order is fixed, so answer routes are stable
@@ -200,7 +235,7 @@ Add `/golf` with the established generator-screen structure:
 
 - Par 3, Par 4, or Par 5 segmented choice.
 - 1, 3, 6, or 9 holes.
-- Optional text seed or versioned reproduction code.
+- Optional text seed or complete course code.
 - Include-answer-key checkbox.
 - Generate button, validation summary, progress announcement, failure panel,
   retry, and reset behavior.
@@ -209,21 +244,24 @@ Generation runs in the existing worker protocol. Extend the protocol with a
 Golf request/response rather than adding a second worker abstraction.
 
 When a blank seed is submitted, resolve and store the generated seed and
-versioned reproduction code before starting the worker. "Try same settings"
-repeats that resolved code. Returning to the form and submitting blank again
-creates a fresh seed.
+complete course code before starting the worker. "Try same settings" repeats
+that resolved code. Returning to the form and submitting blank again creates a
+fresh seed.
 
 ### Worksheet Screen
 
 Display:
 
-- course title, par, hole count, resolved seed, and reproduction code;
+- course title, par, hole count, resolved seed, and complete course code;
 - print controls and a new-course action;
 - the rules/legend;
 - every hole;
 - course scorecard;
-- optional answer key, hidden on screen until requested but included in print
-  when selected.
+- optional answer key. When included at generation time, reuse the existing
+  "Show answers on screen" worksheet control: the section begins visually
+  hidden on screen, the control reveals it, and print includes it regardless of
+  the screen toggle. When not included at generation time, render neither the
+  section nor the reveal control.
 
 Reuse the existing focus transition and live-region patterns so generation,
 success, failure, and returning to the form are announced consistently.
@@ -285,8 +323,8 @@ match par.
 
 - Seed errors are shown in a linked validation summary and beside the seed
   field.
-- Unsupported reproduction-code versions are seed-field errors and never fall
-  back to the current generator.
+- Unsupported course-code versions and malformed complete course codes are
+  seed-field errors and never fall back to the current generator.
 - Invalid par and hole-count values are rejected before generation even if a
   request bypasses the UI.
 - Worker timeouts and disposal follow the existing typed failure paths.
@@ -300,8 +338,9 @@ Follow test-driven development for every behavior.
 
 ### Unit Tests
 
-- seed normalization, validation, generated format, hashing, derivation,
-  version dispatch, unsupported versions, and reproduction;
+- seed normalization, validation, generated format, complete course-code
+  parsing, embedded par/count settings, hashing, derivation, version dispatch,
+  unsupported versions, colons, empty coded seeds, and reproduction;
 - terrain precedence and point classification;
 - all eight directions;
 - water crossing and landing rejection;
@@ -309,9 +348,10 @@ Follow test-driven development for every behavior.
 - sand, fairway, and putt distances;
 - tee terrain semantics, slope rolls, invalid slope exits, slopes entering the
   hole, and non-chaining slope behavior;
-- exact-hole and one-space-overshoot completion;
+- exact-hole completion, one-space-overshoot terminal coordinates, and
+  non-completing longer overshoots;
 - deterministic shortest-route choice;
-- unsolvable and wrong-par rejection;
+- unsolvable, wrong-par, and feature-acceptance rejection;
 - stable generation for a fixed seed corpus across Par 3, 4, and 5;
 - preservation of earlier holes when course length increases;
 - 1, 3, 6, and 9-hole batching and typed exhaustion failures.
@@ -326,7 +366,8 @@ Follow test-driven development for every behavior.
 - map layer hooks, slope icon, grid-point count, coordinate labels, and
   accessible map description;
 - rules, hole, scorecard, and answer-key page ordering;
-- answer-key visibility and print inclusion;
+- separate Dice/Speed score columns;
+- answer-key reveal behavior and print inclusion;
 - all par/count render combinations.
 
 ### Verification
@@ -354,6 +395,25 @@ preview, including monochrome output and a nine-hole course.
 - Describe Dice versus Speed rules in the user-facing rules page.
 - Document that the answer key solves Speed Golf and that Dice Golf is
   stochastic.
+
+## Implementation Plan Decomposition
+
+This product spec is delivered through three sequential, separately reviewed
+implementation plans rather than one oversized plan:
+
+1. **Golf core:** seed/course-code contract, terrain classification, movement
+   rules, shortest-route solver, deterministic exact-par generation, and unit
+   tests. This plan produces a browser-independent TypeScript library.
+2. **Application integration:** validation, worker protocol, batch generation,
+   `/golf` form/screen, landing card, typed failures, accessibility behavior,
+   and component/integration tests. This plan produces a complete on-screen
+   course flow using a structural map renderer.
+3. **Printable experience and release:** Classroom Cartography SVG rendering,
+   rules/legend, scorecard, answer routes, print pagination and styles, render
+   matrix, documentation, browser/print verification, and PR preparation.
+
+Each plan must leave all prior tests green and produce independently testable
+software. The stacked Golf PR contains all three completed plans.
 
 ## Git and Pull Request Strategy
 
