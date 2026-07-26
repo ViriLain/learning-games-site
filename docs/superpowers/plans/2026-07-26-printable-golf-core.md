@@ -487,11 +487,12 @@ Use literal course identities and assert:
 - every accepted hole satisfies all feature quotas/collision rules;
 - an exported candidate acceptance function deterministically rejects a
   feature-invalid handcrafted layout;
-- the same acceptance function rejects a valid-feature but unsolvable layout;
+- the same acceptance function rejects a handcrafted layout with no legal
+  putt-only route as `invalid_features` before invoking the Speed solver;
 - the same acceptance function rejects a solvable layout whose shortest route
   does not equal the requested par;
 - solver node-budget exhaustion propagates and is not classified as an
-  unsolvable candidate;
+  ordinary candidate rejection;
 - every hole retains a putt-connected route;
 - 1/3/6/9 counts are honored;
 - increasing count preserves earlier holes;
@@ -558,8 +559,10 @@ export function validateGolfCandidate(
 ): Result<readonly GolfStroke[], GolfCandidateRejection>;
 ```
 
-Use explicit rejection codes for `invalid_features`, `unsolvable`, and
-`wrong_par`. Let `GolfSearchBudgetExhausted` escape unchanged. Export
+Use explicit rejection codes for `invalid_features` and `wrong_par`. A legal
+putt-only route necessarily makes the layout Speed-solvable because Speed Golf
+uses the same one-space putter, so an `unsolvable` candidate variant would be
+unreachable dead contract. Let `GolfSearchBudgetExhausted` escape unchanged. Export
 `generateGolfCourse(identity, maxAttempts = 250, solverNodeBudget = ...)` and
 dispatch version 1 explicitly with an exhaustive `switch`.
 
