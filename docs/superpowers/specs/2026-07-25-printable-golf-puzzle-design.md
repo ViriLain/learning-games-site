@@ -39,9 +39,16 @@ implementation and will not receive a parallel Golf port.
 - A stroke completes the hole when it reaches the hole exactly or reaches the
   grid point one space beyond the hole on the same line. Completion is checked
   at the hole, before evaluating the unused overshoot point as a landing point.
+- The tee is a special starting point, not fairway or sand. Dice Golf applies
+  no terrain distance modifier at the tee. Speed Golf allows an iron or putter
+  from the tee, not a driver.
 - A forced slope roll that leaves the board or ends on water or a tree is not a
-  legal stroke. Generated courses avoid presenting slopes with intrinsically
-  invalid exits.
+  legal stroke.
+- A slope triggers only when it is the direct landing point of a stroke. The
+  forced one-space roll does not trigger another slope, and generated slopes
+  may not roll onto another slope. A slope is therefore transient: the ball
+  never begins a stroke on one, and the forced destination's terrain controls
+  the next stroke.
 
 ### Dice Golf
 
@@ -59,8 +66,8 @@ implementation and will not receive a parallel Golf port.
 ### Speed Golf
 
 - Driver: move six spaces; available only when the stroke begins on fairway.
-- Iron: move three spaces from tee, rough, fairway, or slope; move two spaces
-  when the stroke begins in sand.
+- Iron: move three spaces from tee, rough, or fairway; move two spaces when the
+  stroke begins in sand.
 - Putter: move one space from any legal landing point.
 
 ### Scoring
@@ -73,7 +80,7 @@ implementation and will not receive a parallel Golf port.
 
 ## Seed Contract
 
-The form accepts an optional seed with these rules:
+The form accepts an optional seed or reproduction code with these rules:
 
 - Trim leading and trailing whitespace.
 - Normalize Unicode to NFC.
@@ -90,9 +97,18 @@ UTF-8 FNV-1a hash. Derive each hole independently by hashing
 `<course-seed>#<one-based-hole-number>`. Adding more holes therefore preserves
 all previously generated holes for the same seed and par.
 
-The seed is a permanent reproduction contract. Changes that intentionally
-alter course generation must introduce an explicit generator version instead
-of silently changing existing seed output.
+Generator version 1 uses the reproduction-code format `v1:<normalized-seed>`.
+Submitting an unversioned seed such as `family-night` selects the current
+generator and resolves to the printable code `v1:family-night`. Submitting a
+versioned code dispatches to that version. Blank generation similarly resolves
+to a code such as `v1:golf-a4c91e2b`.
+
+Print both the seed and complete reproduction code on all course materials.
+The version prefix is part of the reproduction identity but not part of the
+seed hash. The initial implementation contains a version-dispatch boundary
+with generator version 1. Future generation changes must add a new version and
+retain dispatch for prior versions rather than silently changing existing
+course codes. Unsupported versions produce a field-level error.
 
 ## Course Model
 
@@ -121,7 +137,11 @@ A hole contains:
 Terrain patches are ellipses or overlapping ellipse chains expressed in grid
 coordinates. The same patches determine both point-level gameplay terrain and
 the organic SVG shapes behind the grid. Terrain precedence is water, sand,
-fairway, rough. Trees and slopes are point features layered over terrain.
+fairway, rough. Trees and slopes are point features layered over terrain. The
+course owns the generator version, normalized seed, and printable reproduction
+code. Tee placement must resolve to rough before its special tee state is
+applied. Slope-point terrain is visual only because a slope is never a starting
+state.
 
 Initial grid targets are:
 
@@ -146,8 +166,9 @@ For each hole:
 4. Preserve at least one putt-connected route for Dice Golf.
 5. Run the Speed Golf breadth-first solver with the complete movement rules.
 6. Accept only a candidate whose shortest route is exactly the selected par.
-7. Reject candidates with unreachable feature states, invalid slope exits, or
-   illegible feature collisions.
+7. Reject candidates with unreachable feature states, slope exits onto another
+   slope or an illegal point, fairway/sand under the tee, or illegible feature
+   collisions.
 8. Retry deterministically, up to 250 candidates per hole.
 
 The solver explores coordinates as states and legal strokes as unit-cost
@@ -155,6 +176,11 @@ edges. Direction and club iteration order is fixed, so answer routes are stable
 when multiple shortest solutions exist. The stored answer route includes the
 club, direction, requested distance, any slope roll, and final coordinate for
 each stroke.
+
+Coordinates use spreadsheet-style notation. Columns run `A` from left to right;
+rows run `1` from the bottom upward. `A1` is the bottom-left grid point, north
+increases the row number, and east advances the column letter. Maps show sparse
+edge labels, and answer-key landing points use this notation.
 
 If the retry budget is exhausted, return a typed failure containing the course
 seed, one-based hole number, selected par, and attempt count. Never lower par,
@@ -174,7 +200,7 @@ Add `/golf` with the established generator-screen structure:
 
 - Par 3, Par 4, or Par 5 segmented choice.
 - 1, 3, 6, or 9 holes.
-- Optional text seed.
+- Optional text seed or versioned reproduction code.
 - Include-answer-key checkbox.
 - Generate button, validation summary, progress announcement, failure panel,
   retry, and reset behavior.
@@ -182,15 +208,16 @@ Add `/golf` with the established generator-screen structure:
 Generation runs in the existing worker protocol. Extend the protocol with a
 Golf request/response rather than adding a second worker abstraction.
 
-When a blank seed is submitted, resolve and store the generated seed before
-starting the worker. "Try same settings" repeats that resolved seed. Returning
-to the form and submitting blank again creates a fresh seed.
+When a blank seed is submitted, resolve and store the generated seed and
+versioned reproduction code before starting the worker. "Try same settings"
+repeats that resolved code. Returning to the form and submitting blank again
+creates a fresh seed.
 
 ### Worksheet Screen
 
 Display:
 
-- course title, par, hole count, and resolved seed;
+- course title, par, hole count, resolved seed, and reproduction code;
 - print controls and a new-course action;
 - the rules/legend;
 - every hole;
@@ -258,6 +285,8 @@ match par.
 
 - Seed errors are shown in a linked validation summary and beside the seed
   field.
+- Unsupported reproduction-code versions are seed-field errors and never fall
+  back to the current generator.
 - Invalid par and hole-count values are rejected before generation even if a
   request bypasses the UI.
 - Worker timeouts and disposal follow the existing typed failure paths.
@@ -271,14 +300,15 @@ Follow test-driven development for every behavior.
 
 ### Unit Tests
 
-- seed normalization, validation, generated format, hashing, derivation, and
-  reproduction;
+- seed normalization, validation, generated format, hashing, derivation,
+  version dispatch, unsupported versions, and reproduction;
 - terrain precedence and point classification;
 - all eight directions;
 - water crossing and landing rejection;
 - tree crossing from fairway and rejection from other terrain;
 - sand, fairway, and putt distances;
-- slope rolls, invalid slope exits, and slopes entering the hole;
+- tee terrain semantics, slope rolls, invalid slope exits, slopes entering the
+  hole, and non-chaining slope behavior;
 - exact-hole and one-space-overshoot completion;
 - deterministic shortest-route choice;
 - unsolvable and wrong-par rejection;
@@ -293,7 +323,8 @@ Follow test-driven development for every behavior.
 - generator progress, retry, reset, live regions, and focus management;
 - worker request/response and timeout handling;
 - rules and legend completeness;
-- map layer hooks, slope icon, grid-point count, and accessible map description;
+- map layer hooks, slope icon, grid-point count, coordinate labels, and
+  accessible map description;
 - rules, hole, scorecard, and answer-key page ordering;
 - answer-key visibility and print inclusion;
 - all par/count render combinations.
