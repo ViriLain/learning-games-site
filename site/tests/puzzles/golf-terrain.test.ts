@@ -76,7 +76,13 @@ describe("golf terrain geometry", () => {
   });
 
   it("resolves overlapping terrain with water, sand, fairway, rough precedence", () => {
+    const reversedPatches = {
+      ...hole,
+      terrainPatches: [...hole.terrainPatches].reverse(),
+    };
+
     expect(terrainAt(hole, { column: 4, row: 5 })).toBe("water");
+    expect(terrainAt(reversedPatches, { column: 4, row: 5 })).toBe("water");
     expect(terrainAt(hole, { column: 6, row: 5 })).toBe("sand");
     expect(terrainAt(hole, { column: 8, row: 5 })).toBe("fairway");
     expect(terrainAt(hole, { column: 15, row: 20 })).toBe("rough");
@@ -100,6 +106,25 @@ describe("golf terrain geometry", () => {
       direction: "NE",
     });
     expect(slopeAt(hole, { column: 10, row: 9 })).toBeUndefined();
+  });
+
+  it("rejects unsafe tree queries even when the layout has no trees", () => {
+    const withoutFeatures = { ...hole, trees: [], slopes: [] };
+
+    expect(() => treeAt(withoutFeatures, { column: 1.5, row: 1 })).toThrow(
+      RangeError,
+    );
+  });
+
+  it("rejects unsafe slope queries even when the layout has no slopes", () => {
+    const withoutFeatures = { ...hole, trees: [], slopes: [] };
+
+    expect(() =>
+      slopeAt(withoutFeatures, {
+        column: Number.MAX_SAFE_INTEGER + 1,
+        row: 1,
+      }),
+    ).toThrow(RangeError);
   });
 
   it("formats spreadsheet coordinates with a bottom-left A1 origin", () => {

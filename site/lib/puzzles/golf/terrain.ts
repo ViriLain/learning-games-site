@@ -24,7 +24,7 @@ export function sameCoordinate(
 ): boolean {
   assertCoordinate(first);
   assertCoordinate(second);
-  return first.column === second.column && first.row === second.row;
+  return coordinatesMatch(first, second);
 }
 
 export function isInBounds(
@@ -90,14 +90,22 @@ export function terrainAt(
 }
 
 export function treeAt(layout: GolfHoleLayout, coordinate: GolfCoordinate): boolean {
-  return layout.trees.some((tree) => sameCoordinate(tree, coordinate));
+  assertCoordinate(coordinate);
+  return layout.trees.some((tree) => {
+    assertCoordinate(tree);
+    return coordinatesMatch(tree, coordinate);
+  });
 }
 
 export function slopeAt(
   layout: GolfHoleLayout,
   coordinate: GolfCoordinate,
 ): GolfSlope | undefined {
-  return layout.slopes.find((slope) => sameCoordinate(slope.position, coordinate));
+  assertCoordinate(coordinate);
+  return layout.slopes.find((slope) => {
+    assertCoordinate(slope.position);
+    return coordinatesMatch(slope.position, coordinate);
+  });
 }
 
 export function formatGolfCoordinate(coordinate: GolfCoordinate): string {
@@ -126,6 +134,10 @@ function spreadsheetColumnName(oneBasedColumn: number): string {
 function assertCoordinate(coordinate: GolfCoordinate): void {
   assertSafeInteger(coordinate.column, "Golf coordinate column");
   assertSafeInteger(coordinate.row, "Golf coordinate row");
+}
+
+function coordinatesMatch(first: GolfCoordinate, second: GolfCoordinate): boolean {
+  return first.column === second.column && first.row === second.row;
 }
 
 function assertPositiveSafeInteger(value: number, label: string): void {
