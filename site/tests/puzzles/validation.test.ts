@@ -324,6 +324,25 @@ describe("validateGolfSelection", () => {
     });
   });
 
+  it("recognizes complete course codes whose embedded seed normalizes", () => {
+    expect(
+      validateGolfSelection({
+        par: 2,
+        holeCount: 2,
+        seed: "g1-p4-h6: club ",
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        generatorVersion: 1,
+        par: 4,
+        holeCount: 6,
+        seed: "club",
+        courseCode: "g1-p4-h6:club",
+      },
+    });
+  });
+
   it.each([
     "g2-p4-h6:family-night",
     "g1-p4-h6:",

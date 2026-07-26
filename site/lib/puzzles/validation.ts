@@ -1,8 +1,5 @@
 import type { Result } from "./result";
-import {
-  normalizeGolfSeed,
-  parseGolfCourseInput,
-} from "./golf/seed";
+import { parseGolfCourseInput } from "./golf/seed";
 import type {
   GolfCourseIdentity,
   GolfHoleCount,
@@ -304,10 +301,15 @@ export function validateGolfSelection(
     typeof selection.seed === "string"
       ? parseGolfCourseInput(selection.seed, 3, 1)
       : undefined;
+  const parsedSeedWithSecondFallback =
+    typeof selection.seed === "string"
+      ? parseGolfCourseInput(selection.seed, 5, 9)
+      : undefined;
 
   if (
     parsedSeed?.ok &&
-    normalizeGolfSeed(selection.seed as string) === parsedSeed.value.courseCode
+    parsedSeedWithSecondFallback?.ok &&
+    parsedSeed.value.courseCode === parsedSeedWithSecondFallback.value.courseCode
   ) {
     return { ok: true, value: parsedSeed.value };
   }
