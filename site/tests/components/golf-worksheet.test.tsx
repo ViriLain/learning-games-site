@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GolfRules } from "../../components/worksheet/golf-rules";
 import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
 import type { GolfCourse, GolfHole } from "../../lib/puzzles/golf/types";
 
@@ -56,6 +57,158 @@ function fixtureCourse(): GolfCourse {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe("GolfRules", () => {
+  it("renders one identified print page with the course identity and real legend symbols", () => {
+    const course = fixtureCourse();
+    const { container } = render(<GolfRules course={course} />);
+    const rules = screen.getByRole("region", {
+      name: "Golf rules and terrain legend",
+    });
+
+    expect(rules).toHaveClass("golf-print-page", "golf-rules-page");
+    expect(rules).toHaveAttribute("data-print-page", "golf-rules");
+    expect(
+      within(rules).getByRole("heading", {
+        level: 2,
+        name: "How to play Golf",
+      }),
+    ).toBeInTheDocument();
+    expect(within(rules).getByText(course.seed, { selector: "code" })).toBeVisible();
+    expect(
+      within(rules).getByText(course.courseCode, { selector: "code" }),
+    ).toBeVisible();
+
+    const legend = rules.querySelector("dl.golf-terrain-legend");
+    expect(legend).not.toBeNull();
+    expect(
+      Array.from(legend!.querySelectorAll("dt"), (term) => term.textContent),
+    ).toEqual([
+      "Ball / tee",
+      "Hole",
+      "Rough",
+      "Fairway",
+      "Slope",
+      "Sand",
+      "Water",
+      "Tree",
+    ]);
+    for (const terrain of ["rough", "fairway", "sand", "water"]) {
+      expect(
+        legend!.querySelector(`.golf-terrain-swatch--${terrain}`),
+      ).not.toBeNull();
+    }
+    expect(legend!.querySelector(".golf-map__marker--tee")).not.toBeNull();
+    expect(legend!.querySelector(".golf-map__marker--hole")).not.toBeNull();
+    expect(legend!.querySelector(".golf-map__slope")).not.toBeNull();
+    expect(legend!.querySelector(".golf-map__tree")).not.toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("states every shared movement, obstacle, overshoot, and slope rule", () => {
+    render(<GolfRules course={fixtureCourse()} />);
+    const rules = screen.getByRole("region", {
+      name: "Golf rules and terrain legend",
+    });
+
+    expect(
+      within(rules).getByText(
+        /ball starts at the outlined tee marker and finishes at the filled hole marker/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(/N, NE, E, SE, S, SW, W, or NW/),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /draw a line for every stroke, then circle every resolved landing point/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /water may be crossed, but it is not a legal landing point/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /trees are not legal landing points.*cross a tree only when the stroke starts on fairway/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /tee uses special tee rules, not modifiers from the terrain drawn beneath it/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /exactly one space beyond it completes the hole.*farther overshoots do not/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /land on a slope.*one extra space in the caret direction/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /off the board or onto water, a tree, or another slope makes the whole stroke illegal/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(/never chains through another slope/i),
+    ).toBeVisible();
+  });
+
+  it("separates complete Dice and Speed rules and explains the answer benchmark", () => {
+    render(<GolfRules course={fixtureCourse()} />);
+    const rules = screen.getByRole("region", {
+      name: "Golf rules and terrain legend",
+    });
+    const dice = within(rules).getByRole("region", { name: "Dice Golf" });
+    const speed = within(rules).getByRole("region", { name: "Speed Golf" });
+
+    expect(dice).toHaveClass("golf-rules-mode", "golf-rules-mode--dice");
+    expect(speed).toHaveClass("golf-rules-mode", "golf-rules-mode--speed");
+    expect(within(dice).getByText(/six-sided die \(d6\)/i)).toBeVisible();
+    expect(
+      within(dice).getByText(/always-available one-space putt/i),
+    ).toBeVisible();
+    expect(
+      within(dice).getByText(
+        /add 1 when starting on fairway.*subtract 1 when starting in sand/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(dice).getByText(/roll of 1 from sand is a 0-space stroke/i),
+    ).toBeVisible();
+    expect(
+      within(dice).getByText(
+        /tee.*reroll once.*second result is mandatory/i,
+      ),
+    ).toBeVisible();
+    expect(within(dice).getByText(/6 course-wide mulligans/i)).toBeVisible();
+
+    expect(
+      within(speed).getByText(/driver.*6 spaces.*fairway only/i),
+    ).toBeVisible();
+    expect(
+      within(speed).getByText(
+        /iron.*3 spaces from tee, rough, or fairway.*2 spaces from sand/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(speed).getByText(/putter.*1 space from any legal point/i),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(/one shortest Speed Golf route/i),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /Dice Golf, par is a benchmark, not a guaranteed score/i,
+      ),
+    ).toBeVisible();
+  });
 });
 
 describe("GolfWorksheet", () => {
