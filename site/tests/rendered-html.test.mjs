@@ -164,6 +164,25 @@ test("server-renders the KenKen generator route", async () => {
   assert.match(html, />Generate worksheet</i);
 });
 
+test("server-renders the Golf generator route", async () => {
+  const response = await render("/golf");
+  assert.equal(response.status, 200);
+
+  const html = await response.text();
+  assert.match(
+    html,
+    /<title>Golf Puzzle Generator \| Puzzle Worksheets<\/title>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate seeded Golf puzzles for printable Dice Golf and Speed Golf courses\.["'])[^>]*>/i,
+  );
+  assert.match(html, /<form\b[^>]*class="generator-form"/i);
+  assert.match(html, /name="par"/i);
+  assert.match(html, /name="holeCount"/i);
+  assert.match(html, />Generate worksheet</i);
+});
+
 test("returns 404 for an unknown route", async () => {
   const response = await render("/not-a-puzzle-route");
   assert.equal(response.status, 404);
