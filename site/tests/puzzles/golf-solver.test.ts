@@ -1,0 +1,259 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  GolfSearchBudgetExhausted,
+  solveGolfHole,
+} from "../../lib/puzzles/golf/solver";
+import type {
+  GolfCoordinate,
+  GolfHoleLayout,
+  GolfTerrainPatch,
+} from "../../lib/puzzles/golf/types";
+
+function layout(
+  overrides: Partial<GolfHoleLayout> = {},
+): GolfHoleLayout {
+  return {
+    width: 8,
+    height: 1,
+    tee: { column: 0, row: 0 },
+    hole: { column: 7, row: 0 },
+    terrainPatches: [],
+    trees: [],
+    slopes: [],
+    par: 3,
+    ...overrides,
+  };
+}
+
+function patch(
+  terrain: GolfTerrainPatch["terrain"],
+  center: GolfCoordinate,
+): GolfTerrainPatch {
+  return {
+    terrain,
+    center,
+    radiusColumns: 1,
+    radiusRows: 1,
+  };
+}
+
+function treesOutside(
+  width: number,
+  height: number,
+  playable: readonly GolfCoordinate[],
+): readonly GolfCoordinate[] {
+  const playableKeys = new Set(
+    playable.map(({ column, row }) => `${column},${row}`),
+  );
+  const trees: GolfCoordinate[] = [];
+
+  for (let row = 0; row < height; row += 1) {
+    for (let column = 0; column < width; column += 1) {
+      if (!playableKeys.has(`${column},${row}`)) {
+        trees.push({ column, row });
+      }
+    }
+  }
+
+  return trees;
+}
+
+describe("solveGolfHole", () => {
+  it("reconstructs a straight shortest Speed route at exactly Par 3", () => {
+    const route = solveGolfHole(layout());
+
+    expect(route).toHaveLength(3);
+    expect(route).toEqual([
+      expect.objectContaining({
+        club: "iron",
+        direction: "E",
+        requestedLanding: { column: 3, row: 0 },
+        resolvedLanding: { column: 3, row: 0 },
+        completesHole: false,
+      }),
+      expect.objectContaining({
+        club: "iron",
+        direction: "E",
+        requestedLanding: { column: 6, row: 0 },
+        resolvedLanding: { column: 6, row: 0 },
+        completesHole: false,
+      }),
+      expect.objectContaining({
+        club: "putter",
+        direction: "E",
+        requestedLanding: { column: 7, row: 0 },
+        resolvedLanding: { column: 7, row: 0 },
+        completesHole: true,
+      }),
+    ]);
+  });
+
+  it("reconstructs an exact Par 4 dogleg in start-to-finish order", () => {
+    const playable = [
+      { column: 0, row: 0 },
+      { column: 1, row: 0 },
+      { column: 2, row: 0 },
+      { column: 3, row: 0 },
+      { column: 3, row: 1 },
+      { column: 3, row: 2 },
+      { column: 3, row: 3 },
+      { column: 4, row: 3 },
+      { column: 5, row: 3 },
+      { column: 6, row: 3 },
+      { column: 6, row: 4 },
+    ] as const;
+    const dogleg = layout({
+      width: 7,
+      height: 5,
+      hole: { column: 6, row: 4 },
+      trees: treesOutside(7, 5, playable),
+      par: 4,
+    });
+
+    const route = solveGolfHole(dogleg);
+
+    expect(route).toHaveLength(4);
+    expect(
+      route?.map(({ club, direction, resolvedLanding }) => ({
+        club,
+        direction,
+        resolvedLanding,
+      })),
+    ).toEqual([
+      {
+        club: "iron",
+        direction: "E",
+        resolvedLanding: { column: 3, row: 0 },
+      },
+      {
+        club: "iron",
+        direction: "N",
+        resolvedLanding: { column: 3, row: 3 },
+      },
+      {
+        club: "iron",
+        direction: "E",
+        resolvedLanding: { column: 6, row: 3 },
+      },
+      {
+        club: "putter",
+        direction: "N",
+        resolvedLanding: { column: 6, row: 4 },
+      },
+    ]);
+  });
+
+  it("finds a longer route when water and a tree block both two-stroke lines", () => {
+    const unobstructed = layout({
+      width: 7,
+      height: 4,
+      hole: { column: 6, row: 0 },
+    });
+    const obstructed = layout({
+      width: 7,
+      height: 4,
+      hole: { column: 6, row: 0 },
+      terrainPatches: [patch("water", { column: 3, row: 3 })],
+      trees: [{ column: 3, row: 0 }],
+    });
+
+    const directRoute = solveGolfHole(unobstructed);
+    const detour = solveGolfHole(obstructed);
+
+    expect(directRoute).toHaveLength(2);
+    expect(detour).not.toBeNull();
+    expect(detour!.length).toBeGreaterThan(directRoute!.length);
+  });
+
+  it("returns null when the hole is unreachable", () => {
+    const unreachable = layout({
+      width: 1,
+      height: 5,
+      hole: { column: 0, row: 4 },
+      terrainPatches: [patch("water", { column: 0, row: 1 })],
+      trees: [{ column: 0, row: 3 }],
+    });
+
+    expect(solveGolfHole(unreachable)).toBeNull();
+  });
+
+  it("chooses the stable club-major and direction-major shortest route", () => {
+    const tiedRoutes = layout({
+      width: 9,
+      height: 8,
+      tee: { column: 2, row: 1 },
+      hole: { column: 6, row: 7 },
+      par: 3,
+    });
+
+    const route = solveGolfHole(tiedRoutes);
+
+    expect(
+      route?.map(({ club, direction }) => ({ club, direction })),
+    ).toEqual([
+      { club: "iron", direction: "N" },
+      { club: "iron", direction: "NE" },
+      { club: "putter", direction: "E" },
+    ]);
+  });
+
+  it("does not revisit coordinates indefinitely when reachable strokes cycle", () => {
+    const wall = Array.from({ length: 7 }, (_, row) => ({
+      column: 3,
+      row,
+    }));
+    const cyclicUnreachable = layout({
+      width: 7,
+      height: 7,
+      hole: { column: 6, row: 6 },
+      trees: wall,
+      par: 5,
+    });
+
+    expect(() => solveGolfHole(cyclicUnreachable, 21)).not.toThrow();
+    expect(solveGolfHole(cyclicUnreachable, 21)).toBeNull();
+  });
+
+  it("throws a typed error when another expansion would exceed the node budget", () => {
+    const distantHole = layout({
+      width: 9,
+      height: 9,
+      hole: { column: 8, row: 7 },
+    });
+
+    expect(() => solveGolfHole(distantHole, 1)).toThrow(
+      GolfSearchBudgetExhausted,
+    );
+  });
+
+  it("preserves the requested landing beyond a one-space overshoot", () => {
+    const overshoot = layout({
+      width: 7,
+      hole: { column: 5, row: 0 },
+    });
+
+    const route = solveGolfHole(overshoot);
+
+    expect(route).toHaveLength(2);
+    expect(route?.at(-1)).toMatchObject({
+      club: "iron",
+      direction: "E",
+      requestedLanding: { column: 6, row: 0 },
+      resolvedLanding: { column: 5, row: 0 },
+      overshoot: true,
+      completesHole: true,
+    });
+  });
+
+  it.each([
+    0,
+    -1,
+    1.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])("rejects invalid node budget %s", (nodeBudget) => {
+    expect(() => solveGolfHole(layout(), nodeBudget)).toThrow(RangeError);
+  });
+});
