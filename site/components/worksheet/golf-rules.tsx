@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
@@ -23,6 +24,11 @@ interface GolfLegendItemProps {
 }
 
 export function GolfRules({ course }: GolfRulesProps) {
+  const generatedId = useId();
+  const baseId = buildRulesInstanceId(generatedId);
+  const sharedRulesTitleId = `${baseId}-shared-title`;
+  const diceRulesTitleId = `${baseId}-dice-title`;
+  const speedRulesTitleId = `${baseId}-speed-title`;
   const holeLabel = course.holeCount === 1 ? "hole" : "holes";
 
   return (
@@ -54,10 +60,10 @@ export function GolfRules({ course }: GolfRulesProps) {
       </header>
 
       <section
-        aria-labelledby="golf-shared-rules-title"
+        aria-labelledby={sharedRulesTitleId}
         className="golf-rules-shared"
       >
-        <h3 id="golf-shared-rules-title">Rules for every stroke</h3>
+        <h3 id={sharedRulesTitleId}>Rules for every stroke</h3>
         <ul>
           <li>
             The ball starts at the outlined tee marker and finishes at the filled
@@ -94,10 +100,10 @@ export function GolfRules({ course }: GolfRulesProps) {
 
       <div className="golf-rules-modes">
         <section
-          aria-labelledby="dice-golf-rules-title"
+          aria-labelledby={diceRulesTitleId}
           className="golf-rules-mode golf-rules-mode--dice"
         >
-          <h3 id="dice-golf-rules-title">Dice Golf</h3>
+          <h3 id={diceRulesTitleId}>Dice Golf</h3>
           <ul>
             <li>
               Before every stroke, roll one six-sided die (d6) for a normal hit
@@ -120,10 +126,10 @@ export function GolfRules({ course }: GolfRulesProps) {
         </section>
 
         <section
-          aria-labelledby="speed-golf-rules-title"
+          aria-labelledby={speedRulesTitleId}
           className="golf-rules-mode golf-rules-mode--speed"
         >
-          <h3 id="speed-golf-rules-title">Speed Golf</h3>
+          <h3 id={speedRulesTitleId}>Speed Golf</h3>
           <ul>
             <li>Driver: 6 spaces, fairway only.</li>
             <li>
@@ -158,7 +164,7 @@ export function GolfRules({ course }: GolfRulesProps) {
         >
           <GolfTerrainSwatch
             height={26}
-            id="golf-rules-rough"
+            id={`${baseId}-rough`}
             terrain="rough"
             width={40}
             x={4}
@@ -171,7 +177,7 @@ export function GolfRules({ course }: GolfRulesProps) {
         >
           <GolfTerrainSwatch
             height={26}
-            id="golf-rules-fairway"
+            id={`${baseId}-fairway`}
             terrain="fairway"
             width={40}
             x={4}
@@ -196,7 +202,7 @@ export function GolfRules({ course }: GolfRulesProps) {
         >
           <GolfTerrainSwatch
             height={26}
-            id="golf-rules-sand"
+            id={`${baseId}-sand`}
             terrain="sand"
             width={40}
             x={4}
@@ -209,7 +215,7 @@ export function GolfRules({ course }: GolfRulesProps) {
         >
           <GolfTerrainSwatch
             height={26}
-            id="golf-rules-water"
+            id={`${baseId}-water`}
             terrain="water"
             width={40}
             x={4}
@@ -248,4 +254,11 @@ function GolfLegendItem({
       <dd>{description}</dd>
     </div>
   );
+}
+
+function buildRulesInstanceId(generatedId: string): string {
+  const sanitized = generatedId
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `golf-rules-${sanitized === "" ? "generated" : sanitized}`;
 }

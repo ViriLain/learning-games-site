@@ -106,6 +106,50 @@ describe("GolfRules", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
+  it("isolates every heading and SVG reference across multiple rules pages", () => {
+    const { container } = render(
+      <>
+        <GolfRules course={fixtureCourse()} />
+        <GolfRules course={fixtureCourse()} />
+      </>,
+    );
+    const rulesPages = screen.getAllByRole("region", {
+      name: "Golf rules and terrain legend",
+    });
+    const ids = Array.from(
+      container.querySelectorAll<HTMLElement>("[id]"),
+      (element) => element.id,
+    );
+
+    expect(rulesPages).toHaveLength(2);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids)).toHaveProperty("size", ids.length);
+
+    for (const page of rulesPages) {
+      const localIds = new Set(
+        Array.from(
+          page.querySelectorAll<HTMLElement>("[id]"),
+          (element) => element.id,
+        ),
+      );
+      const labelledByReferences = Array.from(
+        page.querySelectorAll<HTMLElement>("[aria-labelledby]"),
+      ).flatMap((element) =>
+        (element.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean),
+      );
+      const urlReferences = Array.from(
+        page.querySelectorAll<SVGElement>("[fill]"),
+        (element) => element.getAttribute("fill")?.match(/^url\(#([^)]+)\)$/)?.[1],
+      ).filter((id): id is string => id !== undefined);
+
+      expect(labelledByReferences.length).toBeGreaterThan(0);
+      expect(urlReferences.length).toBeGreaterThan(0);
+      for (const reference of [...labelledByReferences, ...urlReferences]) {
+        expect(localIds).toContain(reference);
+      }
+    }
+  });
+
   it("states every shared movement, obstacle, overshoot, and slope rule", () => {
     render(<GolfRules course={fixtureCourse()} />);
     const rules = screen.getByRole("region", {
