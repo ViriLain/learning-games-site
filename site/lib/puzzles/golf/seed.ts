@@ -13,7 +13,7 @@ const FNV1A_OFFSET_BASIS = 0x811c_9dc5;
 const FNV1A_PRIME = 0x0100_0193;
 const MAX_SEED_CODE_POINTS = 64;
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/u;
-const COMPLETE_COURSE_CODE = /^g(\d+)-p(\d+)-h(\d+):(.*)$/u;
+const COMPLETE_COURSE_CODE = /^g([1-9]\d*)-p([345])-h([1369]):(.*)$/u;
 
 export function normalizeGolfSeed(value: string): string {
   return value.trim().normalize("NFC");
@@ -38,6 +38,9 @@ export function parseGolfCourseInput(
 
   const [, versionText, parText, holeCountText, rawSeed] = courseCodeMatch;
   const generatorVersion = Number(versionText);
+  if (!Number.isSafeInteger(generatorVersion)) {
+    return { ok: false, error: { code: "malformed_course_code" } };
+  }
   if (generatorVersion !== CURRENT_GENERATOR_VERSION) {
     return {
       ok: false,
@@ -73,6 +76,10 @@ export function hashGolfSeed(seed: string): number {
 }
 
 export function deriveGolfHoleSeed(seed: string, holeNumber: number): number {
+  if (!Number.isSafeInteger(holeNumber) || holeNumber < 1) {
+    throw new RangeError("Golf hole number must be a positive safe integer.");
+  }
+
   return hashGolfSeed(`${seed}#${holeNumber}`);
 }
 

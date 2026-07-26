@@ -55,8 +55,9 @@ describe("parseGolfCourseInput", () => {
   });
 
   it("rejects a complete course code with an empty seed", () => {
-    expect(parseGolfCourseInput("g1-p4-h6:", 4, 6)).toMatchObject({
+    expect(parseGolfCourseInput("g1-p4-h6:", 4, 6)).toEqual({
       ok: false,
+      error: { code: "invalid_seed" },
     });
   });
 
@@ -67,6 +68,29 @@ describe("parseGolfCourseInput", () => {
         seed: "g1-p4-family-night",
         courseCode: "g1-p4-h6:g1-p4-family-night",
       },
+    });
+  });
+
+  it.each(["g1-p2-h6:x", "g1-p4-h2:x", "g0-p4-h6:x"])(
+    "treats invalid course-code prefix %s as an ordinary seed",
+    (seed) => {
+      expect(parseGolfCourseInput(seed, 4, 6)).toEqual({
+        ok: true,
+        value: {
+          generatorVersion: 1,
+          par: 4,
+          holeCount: 6,
+          seed,
+          courseCode: `g1-p4-h6:${seed}`,
+        },
+      });
+    },
+  );
+
+  it("rejects an unsafe complete course-code version as malformed", () => {
+    expect(parseGolfCourseInput("g9007199254740992-p4-h6:x", 4, 6)).toEqual({
+      ok: false,
+      error: { code: "malformed_course_code" },
     });
   });
 
@@ -124,6 +148,15 @@ describe("golf seed hashing", () => {
     );
     expect(deriveGolfHoleSeed("family-night", 2)).toBe(0xf3ce_01e3);
   });
+
+  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects invalid hole number %s",
+    (holeNumber) => {
+      expect(() => deriveGolfHoleSeed("family-night", holeNumber)).toThrow(
+        RangeError,
+      );
+    },
+  );
 
   it("keeps the first three hole seeds identical across course lengths", () => {
     const threeHoles = parseGolfCourseInput("family-night", 4, 3);
