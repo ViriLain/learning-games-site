@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+
+import { readFileSync } from "node:fs";
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
+import type { GolfCourse, GolfHole } from "../../lib/puzzles/golf/types";
+
+function fixtureHole(holeNumber: number): GolfHole {
+  return {
+    width: 8,
+    height: 6,
+    tee: { column: 0, row: 0 },
+    hole: { column: 7, row: 5 },
+    terrainPatches: [
+      {
+        terrain: "fairway",
+        center: { column: 3, row: 2 },
+        radiusColumns: 3,
+        radiusRows: 1,
+      },
+      {
+        terrain: "sand",
+        center: { column: 5, row: 3 },
+        radiusColumns: 1,
+        radiusRows: 1,
+      },
+      {
+        terrain: "water",
+        center: { column: 1, row: 4 },
+        radiusColumns: 1,
+        radiusRows: 1,
+      },
+    ],
+    trees: [{ column: 2, row: 1 }],
+    slopes: [{ position: { column: 4, row: 3 }, direction: "NE" }],
+    par: 4,
+    holeNumber,
+    solution: [],
+  };
+}
+
+function fixtureCourse(): GolfCourse {
+  return {
+    generatorVersion: 1,
+    par: 4,
+    holeCount: 9,
+    seed: "raw:seed/value",
+    courseCode: "g1-p4-h9:raw:seed/value",
+    holes: Array.from({ length: 9 }, (_, index) => fixtureHole(index + 1)),
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("GolfWorksheet", () => {
+  it("renders nine uniquely identified full hole pages and isolated map IDs", () => {
+    const { container } = render(
+      <GolfWorksheet
+        course={fixtureCourse()}
+        includeAnswerKey
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const pages = screen.getAllByRole("article");
+
+    expect(pages).toHaveLength(9);
+    pages.forEach((page, index) => {
+      const holeNumber = index + 1;
+      expect(page).toHaveAttribute("id", `golf-hole-page-${holeNumber}`);
+      expect(page).toHaveAttribute(
+        "data-print-page",
+        `golf-hole-${holeNumber}`,
+      );
+      expect(page).toHaveClass(
+        "golf-hole-page",
+        `golf-hole-page--${holeNumber}`,
+        "golf-hole-page--par-4",
+      );
+      const map = within(page).getByRole("img", {
+        name: `Hole ${holeNumber}, Par 4`,
+      });
+      expect(map).toHaveAttribute(
+        "aria-labelledby",
+        `golf-hole-${holeNumber}-map-title`,
+      );
+      expect(map).toHaveAttribute(
+        "aria-describedby",
+        `golf-hole-${holeNumber}-map-description`,
+      );
+    });
+    const ids = Array.from(
+      container.querySelectorAll<HTMLElement>("[id]"),
+      (element) => element.id,
+    );
+    expect(new Set(ids)).toHaveProperty("size", ids.length);
+  });
+
+  it("repeats the exact raw seed and complete course code on every hole page", () => {
+    render(
+      <GolfWorksheet
+        course={fixtureCourse()}
+        includeAnswerKey
+        onNewWorksheet={() => undefined}
+      />,
+    );
+
+    for (const page of screen.getAllByRole("article")) {
+      expect(within(page).getByText("raw:seed/value")).toBeInTheDocument();
+      expect(
+        within(page).getByText("g1-p4-h9:raw:seed/value"),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("keeps the Plan 3 placeholder and forces the answer control off", () => {
+    const onNewWorksheet = vi.fn();
+    const { container } = render(
+      <GolfWorksheet
+        course={fixtureCourse()}
+        includeAnswerKey
+        onNewWorksheet={onNewWorksheet}
+      />,
+    );
+
+    expect(container.querySelector(".worksheet-view")).toHaveAttribute(
+      "data-answer-key-requested",
+      "true",
+    );
+    expect(
+      screen.getByText(
+        "Printable rules, scorecard, and Speed Golf route key arrive in Plan 3.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("defines responsive, accessible Golf paper and reduced-motion styles", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+
+    expect(css).toMatch(
+      /\.golf-hole-page\s*{[^}]*border:[^;}]+;[^}]*background:\s*var\(--paper-bright\)/,
+    );
+    expect(css).toMatch(
+      /\.golf-hole-page__metadata\s*{[^}]*display:\s*flex/,
+    );
+    expect(css).toMatch(
+      /\.golf-map\s*{[^}]*width:\s*100%;[^}]*height:\s*auto/,
+    );
+    expect(css).toMatch(
+      /\.golf-hole-page--par-3 \.golf-map\s*{[^}]*max-width:/,
+    );
+    expect(css).toMatch(
+      /\.golf-hole-page--par-4 \.golf-map\s*{[^}]*max-width:/,
+    );
+    expect(css).toMatch(
+      /\.golf-hole-page--par-5 \.golf-map\s*{[^}]*max-width:/,
+    );
+    for (const terrain of ["rough", "fairway", "sand", "water"]) {
+      expect(css).toMatch(
+        new RegExp(
+          String.raw`\.golf-map__terrain-fill\.golf-map__terrain--${terrain}\s*\{[^}]*fill:\s*#[0-9a-f]{6}`,
+          "i",
+        ),
+      );
+      expect(css).not.toMatch(
+        new RegExp(
+          String.raw`(?:^|\n)\.golf-map__terrain--${terrain}\s*\{[^}]*fill:`,
+          "i",
+        ),
+      );
+    }
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*{[\s\S]*?\.golf-map,[\s\S]*?animation:\s*none/,
+    );
+  });
+});

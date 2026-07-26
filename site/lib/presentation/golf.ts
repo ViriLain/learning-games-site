@@ -65,6 +65,33 @@ export interface GolfSlopePresentation extends GolfPointPresentation {
   readonly rotation: number;
 }
 
+export interface GolfCoordinateLabelPresentation {
+  readonly key: string;
+  readonly axis: "column" | "row";
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface GolfMarkerSizesPresentation {
+  readonly gridDot: number;
+  readonly slope: number;
+  readonly tree: number;
+  readonly tee: number;
+  readonly hole: number;
+}
+
+export interface GolfRouteSegmentPresentation {
+  readonly key: string;
+  readonly strokeNumber: number;
+  readonly start: GolfPointPresentation;
+  readonly requested: GolfPointPresentation;
+  readonly end: GolfPointPresentation;
+  readonly points: readonly GolfPointPresentation[];
+  readonly numberX: number;
+  readonly numberY: number;
+}
+
 export interface GolfHolePresentation {
   readonly width: number;
   readonly height: number;
@@ -81,6 +108,10 @@ export interface GolfHolePresentation {
   readonly hole: GolfPointPresentation;
   readonly trees: readonly GolfPointPresentation[];
   readonly slopes: readonly GolfSlopePresentation[];
+  readonly coordinateOriginLabel: string;
+  readonly coordinateLabels: readonly GolfCoordinateLabelPresentation[];
+  readonly markerSizes: GolfMarkerSizesPresentation;
+  readonly routeSegments: readonly GolfRouteSegmentPresentation[];
 }
 
 export interface GolfStrokePresentation {
@@ -100,8 +131,17 @@ export interface GolfStrokePresentation {
   readonly description: string;
 }
 
+const GOLF_MARKER_SIZES: GolfMarkerSizesPresentation = Object.freeze({
+  gridDot: 2,
+  slope: 6,
+  tree: 13,
+  tee: 8,
+  hole: 7,
+});
+
 export function buildGolfHolePresentation(
   hole: GolfHole,
+  route: readonly GolfStroke[] = [],
 ): GolfHolePresentation {
   validateHole(hole);
 
@@ -156,6 +196,11 @@ export function buildGolfHolePresentation(
     "slope",
   )}.`;
   const spatialSummary = buildSpatialSummary(hole);
+  const coordinateLabels = buildCoordinateLabels(
+    hole.width,
+    hole.height,
+  );
+  const routeSegments = buildRouteSegments(hole.height, tee, route);
 
   return {
     width: hole.width,
@@ -177,6 +222,10 @@ export function buildGolfHolePresentation(
     hole: target,
     trees,
     slopes,
+    coordinateOriginLabel: "Grid coordinates; A1 is bottom left.",
+    coordinateLabels,
+    markerSizes: GOLF_MARKER_SIZES,
+    routeSegments,
   };
 }
 
@@ -356,6 +405,86 @@ function keyedPoint(
     key: `${keyPrefix}-${mapped.coordinateLabel}`,
     ...mapped,
   };
+}
+
+function buildCoordinateLabels(
+  width: number,
+  height: number,
+): readonly GolfCoordinateLabelPresentation[] {
+  const columnLabels = sparseIndices(width).map((column) => {
+    const coordinateLabel = formatGolfCoordinate({ column, row: 0 });
+    return {
+      key: `column-label-${coordinateLabel.replace(/\d+$/, "")}`,
+      axis: "column" as const,
+      text: coordinateLabel.replace(/\d+$/, ""),
+      x: gridCoordinate(column),
+      y: gridExtent(height) - 6,
+    };
+  });
+  const rowLabels = sparseIndices(height).map((row) => ({
+    key: `row-label-${row + 1}`,
+    axis: "row" as const,
+    text: String(row + 1),
+    x: Math.max(8, GOLF_GRID_MARGIN - 12),
+    y: gridCoordinate(height - 1 - row),
+  }));
+
+  return [...columnLabels, ...rowLabels];
+}
+
+function sparseIndices(pointCount: number): readonly number[] {
+  const maximumLabels = 6;
+  if (pointCount <= maximumLabels) {
+    return Array.from({ length: pointCount }, (_, index) => index);
+  }
+
+  const interval = Math.ceil((pointCount - 1) / (maximumLabels - 1));
+  const indices = Array.from(
+    { length: Math.ceil(pointCount / interval) },
+    (_, index) => index * interval,
+  ).filter((index) => index < pointCount);
+  if (indices.at(-1) !== pointCount - 1) {
+    indices.push(pointCount - 1);
+  }
+  return indices;
+}
+
+function buildRouteSegments(
+  gridHeight: number,
+  tee: GolfPointPresentation,
+  route: readonly GolfStroke[],
+): readonly GolfRouteSegmentPresentation[] {
+  const strokes = buildGolfRoutePresentation(route);
+  let start = tee;
+
+  return strokes.map((stroke) => {
+    const requested = keyedPoint(
+      `route-requested-${stroke.strokeNumber}`,
+      gridHeight,
+      stroke.requestedLanding,
+    );
+    const end = keyedPoint(
+      `route-end-${stroke.strokeNumber}`,
+      gridHeight,
+      stroke.resolvedLanding,
+    );
+    const points = [start, requested];
+    if (requested.x !== end.x || requested.y !== end.y) {
+      points.push(end);
+    }
+    const segment = {
+      key: `route-segment-${stroke.strokeNumber}`,
+      strokeNumber: stroke.strokeNumber,
+      start,
+      requested,
+      end,
+      points,
+      numberX: (start.x + requested.x) / 2,
+      numberY: (start.y + requested.y) / 2,
+    };
+    start = end;
+    return segment;
+  });
 }
 
 function copyCoordinate(coordinate: GolfCoordinate): GolfCoordinate {

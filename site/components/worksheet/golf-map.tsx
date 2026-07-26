@@ -1,24 +1,62 @@
 import { useId } from "react";
 
 import { buildGolfHolePresentation } from "../../lib/presentation/golf";
-import type { GolfHole } from "../../lib/puzzles/golf/types";
+import type {
+  GolfDirection,
+  GolfHole,
+  GolfStroke,
+  GolfTerrain,
+} from "../../lib/puzzles/golf/types";
 
 export interface GolfMapProps {
   readonly hole: GolfHole;
   readonly id?: string;
+  readonly compact?: boolean;
+  readonly route?: readonly GolfStroke[];
 }
 
-export function GolfMap({ hole, id }: GolfMapProps) {
+interface GolfTerrainPatternDefinitionsProps {
+  readonly id: string;
+}
+
+interface GolfTerrainSwatchProps {
+  readonly id: string;
+  readonly terrain: GolfTerrain;
+  readonly x?: number;
+  readonly y?: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+interface GolfSymbolProps {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+interface GolfSlopeSymbolProps extends GolfSymbolProps {
+  readonly direction: GolfDirection;
+  readonly rotation: number;
+}
+
+const GOLF_TERRAINS = ["rough", "fairway", "sand", "water"] as const;
+
+export function GolfMap({
+  hole,
+  id,
+  compact = false,
+  route = [],
+}: GolfMapProps) {
   const generatedId = useId();
   const baseId =
     id === undefined ? buildFallbackId(generatedId) : requireExplicitId(id);
   const titleId = `${baseId}-title`;
   const descriptionId = `${baseId}-description`;
-  const presentation = buildGolfHolePresentation(hole);
+  const presentation = buildGolfHolePresentation(hole, route);
 
   return (
     <svg
-      className="golf-map"
+      className={compact ? "golf-map golf-map--compact" : "golf-map"}
       role="img"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
@@ -26,16 +64,58 @@ export function GolfMap({ hole, id }: GolfMapProps) {
     >
       <title id={titleId}>{presentation.title}</title>
       <desc id={descriptionId}>{presentation.description}</desc>
+      <defs>
+        <GolfTerrainPatternDefinitions id={baseId} />
+      </defs>
+
+      <g className="golf-map__paper-layer">
+        <rect
+          className="golf-map__paper"
+          x="0"
+          y="0"
+          width={presentation.viewBox.width}
+          height={presentation.viewBox.height}
+        />
+      </g>
 
       <g className="golf-map__terrain-layer">
+        <rect
+          className="golf-map__terrain-fill golf-map__terrain golf-map__terrain--rough"
+          x="0"
+          y="0"
+          width={presentation.viewBox.width}
+          height={presentation.viewBox.height}
+        />
         {presentation.terrainPatches.map((patch) => (
           <ellipse
             key={patch.key}
-            className={`golf-map__terrain ${patch.className}`}
+            className={`golf-map__terrain-fill golf-map__terrain ${patch.className}`}
             cx={patch.x}
             cy={patch.y}
             rx={patch.radiusX}
             ry={patch.radiusY}
+          />
+        ))}
+      </g>
+
+      <g className="golf-map__terrain-pattern-layer">
+        <rect
+          className="golf-map__terrain-pattern golf-map__terrain-pattern--rough golf-map__terrain--rough"
+          x="0"
+          y="0"
+          width={presentation.viewBox.width}
+          height={presentation.viewBox.height}
+          fill={`url(#${patternId(baseId, "rough")})`}
+        />
+        {presentation.terrainPatches.map((patch) => (
+          <ellipse
+            key={`${patch.key}-pattern`}
+            className={`golf-map__terrain-pattern golf-map__terrain-pattern--${patch.terrain} ${patch.className}`}
+            cx={patch.x}
+            cy={patch.y}
+            rx={patch.radiusX}
+            ry={patch.radiusY}
+            fill={`url(#${patternId(baseId, patch.terrain)})`}
           />
         ))}
       </g>
@@ -47,63 +127,282 @@ export function GolfMap({ hole, id }: GolfMapProps) {
             className="golf-map__grid-dot"
             cx={point.x}
             cy={point.y}
-            r="1.75"
+            r={presentation.markerSizes.gridDot}
             fill="currentColor"
           />
         ))}
+        <g
+          className="golf-map__coordinate-label-layer"
+          aria-label={presentation.coordinateOriginLabel}
+        >
+          {presentation.coordinateLabels.map((label) => (
+            <text
+              key={label.key}
+              x={label.x}
+              y={label.y}
+              className={`golf-map__coordinate-label golf-map__coordinate-label--${label.axis}`}
+            >
+              {label.text}
+            </text>
+          ))}
+        </g>
       </g>
 
-      <g className="golf-map__tree-layer" fill="currentColor">
+      {presentation.routeSegments.length > 0 ? (
+        <g className="golf-map__route-layer">
+          {presentation.routeSegments.map((segment) => (
+            <g className="golf-map__route-segment" key={segment.key}>
+              <polyline
+                points={segment.points
+                  .map((point) => `${point.x},${point.y}`)
+                  .join(" ")}
+              />
+              <text x={segment.numberX} y={segment.numberY}>
+                {segment.strokeNumber}
+              </text>
+            </g>
+          ))}
+        </g>
+      ) : null}
+
+      <g className="golf-map__tree-layer">
         {presentation.trees.map((tree) => (
-          <g
+          <GolfTreeSymbol
             key={tree.key}
-            className="golf-map__tree"
-            transform={`translate(${tree.x} ${tree.y})`}
-          >
-            <path
-              d="M 0 -9 L 7 3 H 3 L 8 9 H -8 L -3 3 H -7 Z"
-              fill="currentColor"
-            />
-            <path
-              d="M -1.5 9 V 13 H 1.5 V 9 Z"
-              fill="currentColor"
-            />
-          </g>
+            x={tree.x}
+            y={tree.y}
+            size={presentation.markerSizes.tree}
+          />
         ))}
       </g>
 
       <g className="golf-map__slope-layer">
         {presentation.slopes.map((slope) => (
-          <g key={slope.key} className="golf-map__slope">
-            <path
-              className="golf-map__slope-caret"
-              d="M 0 -8 L 6 5 L 0 2 L -6 5 Z"
-              fill="currentColor"
-              transform={`translate(${slope.x} ${slope.y}) rotate(${slope.rotation})`}
-            />
-          </g>
+          <GolfSlopeSymbol
+            key={slope.key}
+            x={slope.x}
+            y={slope.y}
+            size={presentation.markerSizes.slope}
+            direction={slope.direction}
+            rotation={slope.rotation}
+          />
         ))}
       </g>
 
       <g className="golf-map__marker-layer">
-        <circle
-          className="golf-map__marker golf-map__marker--tee"
-          cx={presentation.tee.x}
-          cy={presentation.tee.y}
-          r="6"
-          fill="none"
-          stroke="currentColor"
+        <GolfTeeSymbol
+          x={presentation.tee.x}
+          y={presentation.tee.y}
+          size={presentation.markerSizes.tee}
         />
-        <circle
-          className="golf-map__marker golf-map__marker--hole"
-          cx={presentation.hole.x}
-          cy={presentation.hole.y}
-          r="5"
-          fill="currentColor"
+        <GolfHoleSymbol
+          x={presentation.hole.x}
+          y={presentation.hole.y}
+          size={presentation.markerSizes.hole}
         />
       </g>
     </svg>
   );
+}
+
+export function GolfTerrainPatternDefinitions({
+  id,
+}: GolfTerrainPatternDefinitionsProps) {
+  const safeId = requireExplicitId(id);
+
+  return (
+    <>
+      <pattern
+        id={patternId(safeId, "rough")}
+        width="14"
+        height="14"
+        patternUnits="userSpaceOnUse"
+        data-terrain="rough"
+      >
+        <circle
+          className="golf-map__rough-texture-dot"
+          cx="3"
+          cy="4"
+          r="1"
+        />
+        <circle
+          className="golf-map__rough-texture-dot"
+          cx="11"
+          cy="10"
+          r="0.8"
+        />
+      </pattern>
+      <pattern
+        id={patternId(safeId, "fairway")}
+        width="8"
+        height="8"
+        patternUnits="userSpaceOnUse"
+        data-terrain="fairway"
+      >
+        <rect
+          className="golf-map__fairway-pattern-fill"
+          width="8"
+          height="8"
+        />
+      </pattern>
+      <pattern
+        id={patternId(safeId, "sand")}
+        width="10"
+        height="10"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(0)"
+        data-terrain="sand"
+      >
+        <path className="golf-map__sand-hatch" d="M -2 10 L 10 -2 M 2 12 L 12 2" />
+      </pattern>
+      <pattern
+        id={patternId(safeId, "water")}
+        width="16"
+        height="10"
+        patternUnits="userSpaceOnUse"
+        data-terrain="water"
+      >
+        <path
+          className="golf-map__water-wave"
+          d="M 0 4 Q 4 1 8 4 T 16 4 M 0 9 Q 4 6 8 9 T 16 9"
+        />
+      </pattern>
+    </>
+  );
+}
+
+export function GolfTerrainSwatch({
+  id,
+  terrain,
+  x = 0,
+  y = 0,
+  width = 40,
+  height = 26,
+}: GolfTerrainSwatchProps) {
+  if (!(GOLF_TERRAINS as readonly string[]).includes(terrain)) {
+    throw new RangeError("Golf terrain swatch requires a known terrain.");
+  }
+  const safeId = requireExplicitId(id);
+
+  return (
+    <g className={`golf-terrain-swatch golf-terrain-swatch--${terrain}`}>
+      <defs>
+        <GolfTerrainPatternDefinitions id={safeId} />
+      </defs>
+      <rect
+        className={`golf-map__terrain-fill golf-map__terrain golf-map__terrain--${terrain}`}
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+      />
+      <rect
+        className={`golf-map__terrain-pattern golf-map__terrain-pattern--${terrain}`}
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        fill={`url(#${patternId(safeId, terrain)})`}
+      />
+    </g>
+  );
+}
+
+export function GolfTreeSymbol({ x, y, size }: GolfSymbolProps) {
+  const canopyWidth = size * 0.62;
+  const trunkWidth = size * 0.14;
+
+  return (
+    <g
+      className="golf-map__tree"
+      data-marker-size={size}
+      transform={`translate(${x} ${y})`}
+    >
+      <path
+        className="golf-map__tree-canopy"
+        d={`M 0 ${-size} L ${canopyWidth} ${size * 0.28} H ${
+          canopyWidth * 0.45
+        } L ${canopyWidth * 0.78} ${size * 0.7} H ${
+          -canopyWidth * 0.78
+        } L ${-canopyWidth * 0.45} ${size * 0.28} H ${-canopyWidth} Z`}
+      />
+      <path
+        className="golf-map__tree-trunk"
+        d={`M ${-trunkWidth} ${size * 0.7} V ${size} H ${trunkWidth} V ${
+          size * 0.7
+        } Z`}
+      />
+    </g>
+  );
+}
+
+export function GolfSlopeSymbol({
+  x,
+  y,
+  size,
+  direction,
+  rotation,
+}: GolfSlopeSymbolProps) {
+  return (
+    <g
+      className="golf-map__slope"
+      data-direction={direction}
+      data-marker-size={size}
+    >
+      <path
+        className="golf-map__slope-caret golf-map__slope-caret--halo"
+        d={`M 0 ${-size} L ${size * 0.72} ${size * 0.72} L 0 ${
+          size * 0.28
+        } L ${-size * 0.72} ${size * 0.72} Z`}
+        fill="currentColor"
+        stroke="white"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        paintOrder="stroke fill"
+        transform={`translate(${x} ${y}) rotate(${rotation})`}
+      />
+    </g>
+  );
+}
+
+export function GolfTeeSymbol({ x, y, size }: GolfSymbolProps) {
+  return (
+    <g
+      className="golf-map__marker golf-map__marker--tee"
+      data-marker-size={size}
+      transform={`translate(${x} ${y})`}
+    >
+      <circle className="golf-map__tee-ring" r={size} />
+      <path
+        className="golf-map__tee-mark"
+        d={`M ${-size * 0.45} ${-size * 0.35} H ${size * 0.45} M 0 ${
+          -size * 0.35
+        } V ${size * 0.5}`}
+      />
+    </g>
+  );
+}
+
+export function GolfHoleSymbol({ x, y, size }: GolfSymbolProps) {
+  return (
+    <g
+      className="golf-map__marker golf-map__marker--hole"
+      data-marker-size={size}
+      transform={`translate(${x} ${y})`}
+    >
+      <circle className="golf-map__hole-cup" r={size * 0.72} />
+      <path
+        className="golf-map__hole-flag"
+        d={`M 0 ${size * 0.3} V ${-size * 1.35} L ${size} ${
+          -size
+        } L 0 ${-size * 0.65}`}
+      />
+    </g>
+  );
+}
+
+function patternId(baseId: string, terrain: GolfTerrain): string {
+  return `${baseId}-${terrain}-pattern`;
 }
 
 const SAFE_EXPLICIT_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;

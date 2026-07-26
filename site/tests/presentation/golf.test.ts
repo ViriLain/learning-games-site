@@ -2,7 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { GolfMap } from "../../components/worksheet/golf-map";
+import {
+  GolfHoleSymbol,
+  GolfMap,
+  GolfSlopeSymbol,
+  GolfTeeSymbol,
+  GolfTerrainSwatch,
+  GolfTreeSymbol,
+} from "../../components/worksheet/golf-map";
 import {
   GOLF_GRID_MARGIN,
   GOLF_GRID_STEP,
@@ -186,6 +193,148 @@ describe("buildGolfHolePresentation", () => {
         y: GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP,
       },
     ]);
+    expect(presentation.markerSizes).toEqual({
+      gridDot: 2,
+      slope: 6,
+      tree: 13,
+      tee: 8,
+      hole: 7,
+    });
+    expect(presentation.markerSizes.tree).toBeGreaterThan(
+      presentation.markerSizes.gridDot,
+    );
+    expect(presentation.markerSizes.tee).toBeGreaterThan(
+      presentation.markerSizes.slope,
+    );
+    expect(presentation.markerSizes.hole).toBeGreaterThan(
+      presentation.markerSizes.slope,
+    );
+  });
+
+  it("builds sparse edge labels with A1 at the visual bottom-left", () => {
+    const presentation = buildGolfHolePresentation(fixtureHole());
+    const columns = presentation.coordinateLabels.filter(
+      (label) => label.axis === "column",
+    );
+    const rows = presentation.coordinateLabels.filter(
+      (label) => label.axis === "row",
+    );
+
+    expect(columns[0]).toMatchObject({
+      key: "column-label-A",
+      text: "A",
+      x: GOLF_GRID_MARGIN,
+    });
+    expect(columns.at(-1)).toMatchObject({
+      key: "column-label-J",
+      text: "J",
+      x: GOLF_GRID_MARGIN + 9 * GOLF_GRID_STEP,
+    });
+    expect(rows[0]).toMatchObject({
+      key: "row-label-1",
+      text: "1",
+      y: GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP,
+    });
+    expect(rows.at(-1)).toMatchObject({
+      key: "row-label-4",
+      text: "4",
+      y: GOLF_GRID_MARGIN,
+    });
+    expect(columns.length).toBeLessThanOrEqual(6);
+    expect(rows.length).toBeLessThanOrEqual(6);
+    expect(presentation.coordinateOriginLabel).toBe(
+      "Grid coordinates; A1 is bottom left.",
+    );
+  });
+
+  it("derives optional route segments and number positions without mutating strokes", () => {
+    const hole = fixtureHole();
+    const route = deepFreeze([
+      hole.solution[0],
+      {
+        club: "iron",
+        direction: "E",
+        requestedDistance: 3,
+        requestedLanding: { column: 9, row: 3 },
+        resolvedLanding: { column: 9, row: 3 },
+        slopeRoll: null,
+        overshoot: false,
+        completesHole: true,
+      },
+    ] satisfies readonly GolfStroke[]);
+    const snapshot = JSON.stringify(route);
+
+    const presentation = buildGolfHolePresentation(hole, route);
+
+    expect(presentation.routeSegments).toEqual([
+      {
+        key: "route-segment-1",
+        strokeNumber: 1,
+        start: presentation.tee,
+        requested: expect.objectContaining({
+          coordinateLabel: "G4",
+        }),
+        end: expect.objectContaining({
+          coordinateLabel: "G4",
+          x: GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP,
+          y: GOLF_GRID_MARGIN,
+        }),
+        points: [
+          presentation.tee,
+          expect.objectContaining({ coordinateLabel: "G4" }),
+        ],
+        numberX: GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP,
+        numberY: GOLF_GRID_MARGIN + 1.5 * GOLF_GRID_STEP,
+      },
+      {
+        key: "route-segment-2",
+        strokeNumber: 2,
+        start: expect.objectContaining({ coordinateLabel: "G4" }),
+        requested: expect.objectContaining({ coordinateLabel: "J4" }),
+        end: expect.objectContaining({ coordinateLabel: "J4" }),
+        points: [
+          expect.objectContaining({ coordinateLabel: "G4" }),
+          expect.objectContaining({ coordinateLabel: "J4" }),
+        ],
+        numberX: GOLF_GRID_MARGIN + 7.5 * GOLF_GRID_STEP,
+        numberY: GOLF_GRID_MARGIN,
+      },
+    ]);
+    expect(JSON.stringify(route)).toBe(snapshot);
+  });
+
+  it("keeps requested and resolved route points for slope rolls and overshoots", () => {
+    const hole = fixtureHole();
+    const route = [
+      {
+        club: "driver",
+        direction: "E",
+        requestedDistance: 6,
+        requestedLanding: { column: 6, row: 2 },
+        resolvedLanding: { column: 7, row: 2 },
+        slopeRoll: "E",
+        overshoot: true,
+        completesHole: false,
+      },
+    ] as const satisfies readonly GolfStroke[];
+
+    const [segment] = buildGolfHolePresentation(hole, route).routeSegments;
+
+    expect(segment.requested.coordinateLabel).toBe("G3");
+    expect(segment.end.coordinateLabel).toBe("H3");
+    expect(segment.points.map((point) => point.coordinateLabel)).toEqual([
+      "A1",
+      "G3",
+      "H3",
+    ]);
+    expect(segment.numberX).toBe(
+      (GOLF_GRID_MARGIN + (GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP)) / 2,
+    );
+    expect(segment.numberY).toBe(
+      (GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP +
+        (GOLF_GRID_MARGIN + GOLF_GRID_STEP)) /
+        2,
+    );
   });
 
   it("keeps deliberately shuffled patch draw order while using terrain precedence", () => {
@@ -496,7 +645,7 @@ describe("buildGolfRoutePresentation", () => {
 });
 
 describe("GolfMap", () => {
-  it("renders a complete local SVG map with semantic labels and structural layers", () => {
+  it("renders final semantic layers in stable order with the grid above terrain", () => {
     const markup = renderToStaticMarkup(
       createElement(GolfMap, { hole: fixtureHole(), id: "seventh-hole" }),
     );
@@ -514,52 +663,105 @@ describe("GolfMap", () => {
         "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
         "Slopes: A3 N, B3 NE, C3 E, D3 SE, E3 S, F3 SW, G3 W, H3 NW.</desc>",
     );
-    expect(markup).toContain('class="golf-map__terrain-layer"');
-    expect(markup.match(/<ellipse /g)).toHaveLength(3);
-    expect(markup).toContain('class="golf-map__grid-layer"');
-    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
-    expect(markup).toContain('class="golf-map__tree-layer"');
-    expect(markup).toContain(
-      '<g class="golf-map__tree-layer" fill="currentColor">',
+    const orderedLayers = [
+      "golf-map__paper-layer",
+      "golf-map__terrain-layer",
+      "golf-map__terrain-pattern-layer",
+      "golf-map__grid-layer",
+      "golf-map__tree-layer",
+      "golf-map__slope-layer",
+      "golf-map__marker-layer",
+    ];
+    const layerPositions = orderedLayers.map((className) =>
+      markup.indexOf(`class="${className}"`),
     );
+    expect(layerPositions.every((position) => position >= 0)).toBe(true);
+    expect(layerPositions).toEqual([...layerPositions].sort((a, b) => a - b));
+    expect(markup.indexOf('class="golf-map__grid-dot"')).toBeGreaterThan(
+      markup.lastIndexOf('class="golf-map__terrain-pattern '),
+    );
+
+    for (const terrain of ["rough", "fairway", "sand", "water"]) {
+      expect(markup).toContain(`golf-map__terrain--${terrain}`);
+      expect(markup).toContain(`id="seventh-hole-${terrain}-pattern"`);
+      expect(markup).toContain(
+        `fill="url(#seventh-hole-${terrain}-pattern)"`,
+      );
+    }
+    expect(markup).toContain('class="golf-map__rough-texture-dot"');
+    expect(markup).toContain('class="golf-map__fairway-pattern-fill"');
+    expect(markup).toContain('class="golf-map__sand-hatch"');
+    expect(markup).toContain('class="golf-map__water-wave"');
+
+    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
     expect(markup.match(/class="golf-map__tree"/g)).toHaveLength(2);
-    expect(
-      markup.match(
-        /<path d="M 0 -9 L 7 3 H 3 L 8 9 H -8 L -3 3 H -7 Z" fill="currentColor"><\/path>/g,
-      ),
-    ).toHaveLength(2);
-    expect(
-      markup.match(
-        /<path d="M -1.5 9 V 13 H 1.5 V 9 Z" fill="currentColor"><\/path>/g,
-      ),
-    ).toHaveLength(2);
-    expect(markup).toContain('class="golf-map__slope-layer"');
     expect(markup.match(/class="golf-map__slope"/g)).toHaveLength(8);
     expect(markup).toContain('class="golf-map__marker golf-map__marker--tee"');
     expect(markup).toContain('class="golf-map__marker golf-map__marker--hole"');
     expect(markup).toMatch(
-      /<path class="golf-map__slope-caret" d="[^"]+" fill="currentColor" transform="translate\([^)]*\) rotate\(45\)"><\/path>/,
+      /<path class="golf-map__slope-caret golf-map__slope-caret--halo" d="[^"]+" fill="currentColor" stroke="white"[^>]*transform="translate\([^)]*\) rotate\(45\)"><\/path>/,
+    );
+    const slopeLayer = markup.slice(
+      markup.indexOf('class="golf-map__slope-layer"'),
+      markup.indexOf('class="golf-map__marker-layer"'),
+    );
+    expect(slopeLayer).not.toContain("<rect");
+    expect(markup).toContain('data-marker-size="13"');
+    expect(markup).toContain('data-marker-size="8"');
+    expect(markup).toContain('data-marker-size="7"');
+    expect(markup).toContain(
+      'class="golf-map__coordinate-label-layer" aria-label="Grid coordinates; A1 is bottom left."',
+    );
+    expect(markup).toContain(
+      'class="golf-map__coordinate-label golf-map__coordinate-label--column">A</text>',
+    );
+    expect(markup).toContain(
+      'class="golf-map__coordinate-label golf-map__coordinate-label--row">1</text>',
     );
     expect(markup).not.toMatch(/(?:href|src)=/);
     expect(markup).not.toContain("iconify");
   });
 
-  it("preserves safe explicit IDs exactly without collisions between maps", () => {
-    const first = renderToStaticMarkup(
-      createElement(GolfMap, { hole: fixtureHole(), id: "Front_9-7" }),
+  it("prefixes every local reference so nine maps have no SVG ID collisions", () => {
+    const markup = renderToStaticMarkup(
+      createElement(
+        "div",
+        null,
+        ...Array.from({ length: 9 }, (_, index) =>
+          createElement(GolfMap, {
+            hole: { ...fixtureHole(), holeNumber: index + 1 },
+            id: `course-hole-${index + 1}`,
+            key: index,
+          }),
+        ),
+      ),
     );
-    const second = renderToStaticMarkup(
-      createElement(GolfMap, { hole: fixtureHole(), id: "back-nine-7" }),
+    const ids = Array.from(
+      markup.matchAll(/\sid="([^"]+)"/g),
+      (match) => match[1],
+    );
+    const labelledBy = Array.from(
+      markup.matchAll(
+        /aria-labelledby="([^"]+)" aria-describedby="([^"]+)"/g,
+      ),
+      (match) => [match[1], match[2]],
+    );
+    const urlReferences = Array.from(
+      markup.matchAll(/url\(#([^)]+)\)/g),
+      (match) => match[1],
     );
 
-    expect(first).toContain(
-      'aria-labelledby="Front_9-7-title" aria-describedby="Front_9-7-description"',
-    );
-    expect(second).toContain(
-      'aria-labelledby="back-nine-7-title" aria-describedby="back-nine-7-description"',
-    );
-    expect(first).not.toContain("back-nine-7");
-    expect(second).not.toContain("Front_9-7");
+    expect(ids).toHaveLength(9 * 6);
+    expect(new Set(ids)).toHaveProperty("size", ids.length);
+    expect(labelledBy).toHaveLength(9);
+    for (const references of labelledBy) {
+      for (const reference of references) {
+        expect(ids).toContain(reference);
+      }
+    }
+    for (const reference of urlReferences) {
+      expect(ids).toContain(reference);
+    }
   });
 
   it.each(["front nine / 7", "---", "7th-hole", "front.hole"])(
@@ -603,5 +805,56 @@ describe("GolfMap", () => {
         `aria-labelledby="${titleId}" aria-describedby="${descriptionIds[index]}"`,
       );
     }
+  });
+
+  it("keeps labels and every gameplay feature in compact mode", () => {
+    const markup = renderToStaticMarkup(
+      createElement(GolfMap, {
+        compact: true,
+        hole: fixtureHole(),
+        id: "compact-hole",
+      }),
+    );
+
+    expect(markup).toContain('class="golf-map golf-map--compact"');
+    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
+    expect(markup.match(/class="golf-map__tree"/g)).toHaveLength(2);
+    expect(markup.match(/class="golf-map__slope"/g)).toHaveLength(8);
+    expect(markup).toContain("golf-map__marker--tee");
+    expect(markup).toContain("golf-map__marker--hole");
+    expect(markup).toContain("golf-map__coordinate-label--column");
+    expect(markup).toContain("golf-map__coordinate-label--row");
+    expect(markup).toContain('aria-labelledby="compact-hole-title"');
+  });
+
+  it("exports the exact local swatch and marker primitives for the rules legend", () => {
+    const markup = renderToStaticMarkup(
+      createElement(
+        "svg",
+        null,
+        createElement(GolfTerrainSwatch, {
+          id: "legend-water",
+          terrain: "water",
+        }),
+        createElement(GolfTreeSymbol, { x: 20, y: 20, size: 13 }),
+        createElement(GolfSlopeSymbol, {
+          direction: "SE",
+          rotation: 135,
+          size: 6,
+          x: 40,
+          y: 20,
+        }),
+        createElement(GolfTeeSymbol, { x: 60, y: 20, size: 8 }),
+        createElement(GolfHoleSymbol, { x: 80, y: 20, size: 7 }),
+      ),
+    );
+
+    expect(markup).toContain('id="legend-water-water-pattern"');
+    expect(markup).toContain("golf-map__water-wave");
+    expect(markup).toContain("golf-map__tree");
+    expect(markup).toContain("golf-map__slope-caret--halo");
+    expect(markup).toContain("golf-map__marker--tee");
+    expect(markup).toContain("golf-map__marker--hole");
+    expect(markup).not.toMatch(/(?:href|src)=/);
   });
 });

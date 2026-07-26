@@ -1035,6 +1035,213 @@ select {
   letter-spacing: 0.01em;
 }
 
+.golf-hole-page {
+  width: min(7.25in, 100%);
+  margin-inline: auto;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.24);
+}
+
+.golf-hole-page + .golf-hole-page {
+  margin-top: clamp(24px, 5vw, 48px);
+}
+
+.golf-hole-page__heading {
+  width: 100%;
+}
+
+.golf-hole-page__heading h2 {
+  margin-bottom: 8px;
+  font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+}
+
+.golf-hole-page__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  justify-content: center;
+  margin: 0 0 14px;
+  font-size: 0.75rem;
+}
+
+.golf-hole-page__metadata div {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+
+.golf-hole-page__metadata dt {
+  font-weight: 900;
+}
+
+.golf-hole-page__metadata dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.golf-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  color: #20251f;
+  overflow: visible;
+}
+
+.golf-hole-page--par-3 .golf-map {
+  max-width: 5.8in;
+}
+
+.golf-hole-page--par-4 .golf-map {
+  max-width: 6.55in;
+}
+
+.golf-hole-page--par-5 .golf-map {
+  max-width: 7in;
+}
+
+.golf-map--compact {
+  max-width: 4.6in;
+  max-height: 3.6in;
+}
+
+.golf-map__paper {
+  fill: #fffef9;
+  stroke: #30332e;
+  stroke-width: 2px;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--rough {
+  fill: #e2ebdc;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--fairway {
+  fill: #bcd9aa;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--sand {
+  fill: #f3d786;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--water {
+  fill: #a3d2e8;
+}
+
+.golf-map__terrain-pattern {
+  stroke: #3b4d3a;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.golf-map__rough-texture-dot {
+  fill: #50634d;
+  opacity: 0.32;
+}
+
+.golf-map__fairway-pattern-fill {
+  fill: #bcd9aa;
+}
+
+.golf-map__sand-hatch {
+  fill: none;
+  stroke: #765c27;
+  stroke-width: 1.2px;
+}
+
+.golf-map__water-wave {
+  fill: none;
+  stroke: #235d7c;
+  stroke-width: 1.1px;
+}
+
+.golf-map__grid-dot {
+  fill: currentColor;
+  opacity: 0.88;
+}
+
+.golf-map__coordinate-label {
+  fill: #20251f;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+.golf-map__coordinate-label--row {
+  text-anchor: end;
+}
+
+.golf-map__tree-canopy {
+  fill: #244f31;
+  stroke: #fffef9;
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+}
+
+.golf-map__tree-trunk {
+  fill: #65401f;
+  stroke: #fffef9;
+  stroke-width: 1.2px;
+  paint-order: stroke fill;
+}
+
+.golf-map__slope-caret {
+  color: #121411;
+  stroke: #fff;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.golf-map__tee-ring {
+  fill: #fffef9;
+  stroke: #173e28;
+  stroke-width: 2.4px;
+}
+
+.golf-map__tee-mark {
+  fill: none;
+  stroke: #173e28;
+  stroke-linecap: round;
+  stroke-width: 2px;
+}
+
+.golf-map__hole-cup {
+  fill: #101110;
+  stroke: #fffef9;
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+}
+
+.golf-map__hole-flag {
+  fill: #f4c842;
+  stroke: #101110;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8px;
+}
+
+.golf-map__route-segment polyline {
+  fill: none;
+  stroke: #9b2335;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+
+.golf-map__route-segment text {
+  fill: #9b2335;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  paint-order: stroke fill;
+  stroke: #fff;
+  stroke-width: 3px;
+  text-anchor: middle;
+}
+
 .puzzle-table {
   border-collapse: collapse;
   color: var(--ink);
@@ -1271,6 +1478,14 @@ select {
     align-items: stretch;
   }
 
+  .golf-hole-page {
+    padding: 12px;
+  }
+
+  .golf-hole-page__metadata {
+    justify-content: flex-start;
+  }
+
   .landing-main {
     padding-top: 16px;
   }
@@ -1357,5 +1572,11 @@ select {
   .hero::before,
   .hero::after {
     transform: none;
+  }
+
+  .golf-map,
+  .golf-map * {
+    animation: none !important;
+    transition: none !important;
   }
 }

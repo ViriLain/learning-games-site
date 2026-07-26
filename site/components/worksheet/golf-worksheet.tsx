@@ -38,20 +38,6 @@ export function GolfWorksheet({
         <h1 id="golf-worksheet-title" ref={headingRef} tabIndex={-1}>
           Golf course · Par {course.par} · {course.holeCount} {holeLabel}
         </h1>
-        <dl>
-          <div>
-            <dt>Seed</dt>
-            <dd>
-              <code>{course.seed}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Course code</dt>
-            <dd>
-              <code>{course.courseCode}</code>
-            </dd>
-          </div>
-        </dl>
       </header>
 
       <WorksheetControls
@@ -67,10 +53,31 @@ export function GolfWorksheet({
 
       <section aria-label="Printable Golf holes" className="printable-puzzles">
         {course.holes.map((hole) => (
-          <article className="worksheet-puzzle golf-hole-page" key={hole.holeNumber}>
-            <h2>
-              Hole {hole.holeNumber} · Par {hole.par}
-            </h2>
+          <article
+            className={`worksheet-puzzle golf-hole-page golf-hole-page--${hole.holeNumber} golf-hole-page--par-${hole.par}`}
+            data-print-page={`golf-hole-${hole.holeNumber}`}
+            id={`golf-hole-page-${hole.holeNumber}`}
+            key={hole.holeNumber}
+          >
+            <header className="golf-hole-page__heading">
+              <h2>
+                Hole {hole.holeNumber} · Par {hole.par}
+              </h2>
+              <dl className="golf-hole-page__metadata">
+                <div>
+                  <dt>Seed</dt>
+                  <dd>
+                    <code>{course.seed}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Course code</dt>
+                  <dd>
+                    <code>{course.courseCode}</code>
+                  </dd>
+                </div>
+              </dl>
+            </header>
             <GolfMap hole={hole} id={`golf-hole-${hole.holeNumber}-map`} />
           </article>
         ))}
