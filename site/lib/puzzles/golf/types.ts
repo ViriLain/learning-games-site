@@ -15,6 +15,29 @@ export interface GolfCoordinate {
   readonly row: number;
 }
 
+export interface GolfStroke {
+  readonly club: GolfClub;
+  readonly direction: GolfDirection;
+  readonly requestedDistance: number;
+  readonly requestedLanding: GolfCoordinate;
+  readonly resolvedLanding: GolfCoordinate;
+  readonly slopeRoll: GolfDirection | null;
+  readonly overshoot: boolean;
+  readonly completesHole: boolean;
+}
+
+export type GolfDieRoll = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type GolfDiceTurnChoice =
+  | { readonly kind: "roll"; readonly dieRoll: GolfDieRoll }
+  | { readonly kind: "putt" };
+
+export interface GolfDiceStroke extends Omit<GolfStroke, "club"> {
+  readonly club: "die" | "putter";
+  readonly dieRoll: GolfDieRoll | null;
+  readonly terrainModifier: -1 | 0 | 1;
+}
+
 export interface GolfTerrainPatch {
   readonly terrain: Exclude<GolfTerrain, "rough">;
   readonly center: GolfCoordinate;
