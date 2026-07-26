@@ -25,6 +25,54 @@ const directionDeltas = {
   NW: { column: -1, row: 1 },
 } as const;
 
+const completionDirections = [
+  "N",
+  "NE",
+  "E",
+  "SE",
+  "S",
+  "SW",
+  "W",
+  "NW",
+] as const;
+
+const diceStrokeFields = {
+  direction: "N",
+  requestedDistance: 1,
+  requestedLanding: { column: 10, row: 11 },
+  resolvedLanding: { column: 10, row: 11 },
+  slopeRoll: null,
+  overshoot: false,
+  completesHole: false,
+} as const;
+
+const validDicePutterStroke: GolfDiceStroke = {
+  ...diceStrokeFields,
+  club: "putter",
+  dieRoll: null,
+  terrainModifier: 0,
+};
+
+const invalidDicePutterStroke: GolfDiceStroke = {
+  ...diceStrokeFields,
+  club: "putter",
+  // @ts-expect-error A Dice putter cannot carry die result metadata.
+  dieRoll: 1,
+  terrainModifier: 0,
+};
+
+// @ts-expect-error A Dice putter cannot carry a terrain modifier.
+const invalidDicePutterModifier: GolfDiceStroke = {
+  ...diceStrokeFields,
+  club: "putter",
+  dieRoll: null,
+  terrainModifier: 1,
+};
+
+void validDicePutterStroke;
+void invalidDicePutterStroke;
+void invalidDicePutterModifier;
+
 function layout(
   overrides: Partial<GolfHoleLayout> = {},
 ): GolfHoleLayout {
@@ -74,6 +122,49 @@ function diceStroke(
 }
 
 describe("shared golf movement rules", () => {
+  it.each([
+    {
+      start: "out-of-bounds",
+      from: { column: -1, row: 10 },
+      golfLayout: layout(),
+    },
+    {
+      start: "hole",
+      from: { column: 10, row: 10 },
+      golfLayout: layout({ hole: { column: 10, row: 10 } }),
+    },
+    {
+      start: "water",
+      from: { column: 10, row: 10 },
+      golfLayout: layout({
+        terrainPatches: [patch("water", { column: 10, row: 10 })],
+      }),
+    },
+    {
+      start: "tree",
+      from: { column: 10, row: 10 },
+      golfLayout: layout({ trees: [{ column: 10, row: 10 }] }),
+    },
+    {
+      start: "slope",
+      from: { column: 10, row: 10 },
+      golfLayout: layout({
+        slopes: [{ position: { column: 10, row: 10 }, direction: "N" }],
+      }),
+    },
+  ] as const)(
+    "returns no Speed or Dice strokes from an illegal $start start",
+    ({ from, golfLayout }) => {
+      expect(enumerateSpeedGolfStrokes(golfLayout, from)).toEqual([]);
+      expect(
+        enumerateDiceGolfStrokes(golfLayout, from, {
+          kind: "roll",
+          dieRoll: 3,
+        }),
+      ).toEqual([]);
+    },
+  );
+
   it("uses the documented ordered direction deltas with rows increasing north", () => {
     const from = { column: 12, row: 12 };
     const strokes = enumerateSpeedGolfStrokes(
@@ -350,6 +441,49 @@ describe("shared golf movement rules", () => {
       completesHole: true,
     });
   });
+
+  it.each(completionDirections)(
+    "completes exact and one-space-overshoot shots toward %s",
+    (direction) => {
+      const from = { column: 12, row: 12 };
+      const delta = directionDeltas[direction];
+      const requestedLanding = {
+        column: from.column + delta.column * 3,
+        row: from.row + delta.row * 3,
+      };
+      const exactLayout = layout({ hole: requestedLanding });
+      const overshootHole = {
+        column: from.column + delta.column * 2,
+        row: from.row + delta.row * 2,
+      };
+      const overshootLayout = layout({ hole: overshootHole });
+
+      expect(
+        speedStroke(
+          enumerateSpeedGolfStrokes(exactLayout, from),
+          "iron",
+          direction,
+        ),
+      ).toMatchObject({
+        requestedLanding,
+        resolvedLanding: requestedLanding,
+        overshoot: false,
+        completesHole: true,
+      });
+      expect(
+        speedStroke(
+          enumerateSpeedGolfStrokes(overshootLayout, from),
+          "iron",
+          direction,
+        ),
+      ).toMatchObject({
+        requestedLanding,
+        resolvedLanding: overshootHole,
+        overshoot: true,
+        completesHole: true,
+      });
+    },
+  );
 
   it("completes a shot exactly one space beyond the hole", () => {
     const from = { column: 2, row: 10 };

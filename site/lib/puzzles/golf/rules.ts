@@ -131,8 +131,6 @@ export function enumerateDiceGolfStrokes(
     return [];
   }
 
-  const club = choice.kind === "roll" ? "die" : "putter";
-  const dieRoll = choice.kind === "roll" ? choice.dieRoll : null;
   const terrainModifier =
     choice.kind === "roll" ? DICE_TERRAIN_MODIFIERS[startTerrain] : 0;
   const requestedDistance =
@@ -150,14 +148,25 @@ export function enumerateDiceGolfStrokes(
       requestedDistance,
     );
     if (resolution !== null) {
-      strokes.push({
-        club,
-        direction,
-        requestedDistance,
-        dieRoll,
-        terrainModifier,
-        ...resolution,
-      });
+      if (choice.kind === "roll") {
+        strokes.push({
+          club: "die",
+          direction,
+          requestedDistance,
+          dieRoll: choice.dieRoll,
+          terrainModifier,
+          ...resolution,
+        });
+      } else {
+        strokes.push({
+          club: "putter",
+          direction,
+          requestedDistance,
+          dieRoll: null,
+          terrainModifier: 0,
+          ...resolution,
+        });
+      }
     }
   }
 

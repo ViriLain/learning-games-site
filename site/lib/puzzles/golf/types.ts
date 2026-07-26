@@ -32,11 +32,19 @@ export type GolfDiceTurnChoice =
   | { readonly kind: "roll"; readonly dieRoll: GolfDieRoll }
   | { readonly kind: "putt" };
 
-export interface GolfDiceStroke extends Omit<GolfStroke, "club"> {
-  readonly club: "die" | "putter";
-  readonly dieRoll: GolfDieRoll | null;
-  readonly terrainModifier: -1 | 0 | 1;
-}
+export type GolfDiceStroke = Omit<GolfStroke, "club"> &
+  (
+    | {
+        readonly club: "die";
+        readonly dieRoll: GolfDieRoll;
+        readonly terrainModifier: -1 | 0 | 1;
+      }
+    | {
+        readonly club: "putter";
+        readonly dieRoll: null;
+        readonly terrainModifier: 0;
+      }
+  );
 
 export interface GolfTerrainPatch {
   readonly terrain: Exclude<GolfTerrain, "rough">;
