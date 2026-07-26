@@ -1,3 +1,8 @@
+import type {
+  GolfCourse,
+  GolfCourseIdentity,
+  GolfGenerationFailure,
+} from "../golf/types";
 import type { KenKenGenerationFailure } from "../kenken/generate";
 import type {
   KenKenGenerationSettings,
@@ -78,6 +83,21 @@ export async function generateKenKenBatchInWorker(
 
   if (response.type !== "result" || response.puzzleType !== "kenken") {
     throw new Error("Generation Worker returned an invalid KenKen response.");
+  }
+
+  return response.result;
+}
+
+export async function generateGolfCourseInWorker(
+  identity: GolfCourseIdentity,
+): Promise<Result<readonly GolfCourse[], GolfGenerationFailure>> {
+  const response = await generateWithSharedClient({
+    puzzleType: "golf",
+    identity,
+  });
+
+  if (response.type !== "result" || response.puzzleType !== "golf") {
+    throw new Error("Generation Worker returned an invalid Golf response.");
   }
 
   return response.result;

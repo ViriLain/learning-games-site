@@ -1,3 +1,9 @@
+import { generateGolfCourse } from "../golf/generate";
+import type {
+  GolfCourse,
+  GolfCourseIdentity,
+  GolfGenerationFailure,
+} from "../golf/types";
 import type { KenKenGenerationFailure } from "../kenken/generate";
 import { generateKenKen } from "../kenken/generate";
 import type {
@@ -30,6 +36,12 @@ export type GenerationWorkerRequest =
       readonly settings: KenKenGenerationSettings;
       readonly count: WorksheetCount;
       readonly seed: number;
+    }
+  | {
+      readonly id: number;
+      readonly type: "generate";
+      readonly puzzleType: "golf";
+      readonly identity: GolfCourseIdentity;
     };
 
 export type GenerationWorkerResponse =
@@ -50,6 +62,12 @@ export type GenerationWorkerResponse =
     }
   | {
       readonly id: number;
+      readonly type: "result";
+      readonly puzzleType: "golf";
+      readonly result: Result<readonly GolfCourse[], GolfGenerationFailure>;
+    }
+  | {
+      readonly id: number;
       readonly type: "error";
       readonly message: string;
     };
@@ -62,11 +80,35 @@ export type GenerationWorkerRequestInput =
   | Omit<
       Extract<GenerationWorkerRequest, { puzzleType: "kenken" }>,
       "id" | "type"
+    >
+  | Omit<
+      Extract<GenerationWorkerRequest, { puzzleType: "golf" }>,
+      "id" | "type"
     >;
 
 export function executeGenerationRequest(
   request: GenerationWorkerRequest,
 ): GenerationWorkerResponse {
+  if (request.puzzleType === "golf") {
+    const result = generateGolfCourse(request.identity);
+
+    if (!result.ok) {
+      return {
+        id: request.id,
+        type: "result",
+        puzzleType: request.puzzleType,
+        result,
+      };
+    }
+
+    return {
+      id: request.id,
+      type: "result",
+      puzzleType: request.puzzleType,
+      result: { ok: true, value: [result.value] },
+    };
+  }
+
   const random = createSeededRandom(request.seed);
 
   if (request.puzzleType === "symbol-grid") {

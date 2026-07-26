@@ -12,6 +12,10 @@ import {
   type GenerationWorkerResponse,
 } from "../../lib/puzzles/worker/protocol";
 
+function workerError(message: string): ErrorEvent {
+  return { message } as ErrorEvent;
+}
+
 class LoopbackWorker implements GenerationWorkerTransport {
   onerror: ((event: ErrorEvent) => void) | null = null;
   onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null =
@@ -51,6 +55,14 @@ const EASY_SYMBOL_GRID_REQUEST = {
   count: 1 as const,
   seed: 12,
 };
+
+const GOLF_IDENTITY = {
+  generatorVersion: 1,
+  par: 3,
+  holeCount: 1,
+  seed: "worker-test",
+  courseCode: "g1-p3-h1:worker-test",
+} as const;
 
 describe("puzzle generation Worker boundary", () => {
   it("generates a deterministic Symbol Grid batch from one seeded request", () => {
@@ -96,6 +108,42 @@ describe("puzzle generation Worker boundary", () => {
     });
   });
 
+  it("generates a deterministic Golf course array from its identity", () => {
+    const request = {
+      id: 9,
+      type: "generate" as const,
+      puzzleType: "golf" as const,
+      identity: GOLF_IDENTITY,
+    };
+
+    const first = executeGenerationRequest(request);
+    const second = executeGenerationRequest(request);
+
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({
+      id: 9,
+      type: "result",
+      puzzleType: "golf",
+      result: { ok: true },
+    });
+    if (
+      first.type === "result" &&
+      first.puzzleType === "golf" &&
+      first.result.ok
+    ) {
+      expect(first.result.value).toHaveLength(1);
+      expect(first.result.value[0]).toMatchObject(GOLF_IDENTITY);
+      expect(first.result.value[0].holes).toHaveLength(
+        GOLF_IDENTITY.holeCount,
+      );
+      expect(
+        first.result.value[0].holes.every(
+          (hole) => hole.par === GOLF_IDENTITY.par,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it("reuses one Worker and correlates sequential batch responses", async () => {
     const worker = new LoopbackWorker();
     const workerFactory = vi.fn(() => worker);
@@ -108,23 +156,59 @@ describe("puzzle generation Worker boundary", () => {
       count: 1,
       seed: 13,
     });
+    const golf = await client.generate({
+      puzzleType: "golf",
+      identity: GOLF_IDENTITY,
+    });
 
     expect(workerFactory).toHaveBeenCalledTimes(1);
     expect(worker.posted.map(({ id, puzzleType }) => ({ id, puzzleType }))).toEqual(
       [
         { id: 1, puzzleType: "symbol-grid" },
         { id: 2, puzzleType: "kenken" },
+        { id: 3, puzzleType: "golf" },
       ],
     );
     expect(symbolGrid.type).toBe("result");
     expect(kenKen.type).toBe("result");
-    if (symbolGrid.type === "result" && kenKen.type === "result") {
+    expect(golf.type).toBe("result");
+    if (
+      symbolGrid.type === "result" &&
+      kenKen.type === "result" &&
+      golf.type === "result"
+    ) {
       expect(symbolGrid.result.ok).toBe(true);
       expect(kenKen.result.ok).toBe(true);
+      expect(golf.result.ok).toBe(true);
     }
 
     client.dispose();
     expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a correlated response with the wrong puzzle type", async () => {
+    const worker = new ManualWorker();
+    const client = createGenerationWorkerClient(() => worker);
+    const pending = client.generate({
+      puzzleType: "golf",
+      identity: GOLF_IDENTITY,
+    });
+
+    worker.onmessage?.(
+      new MessageEvent("message", {
+        data: {
+          id: 1,
+          type: "result",
+          puzzleType: "kenken",
+          result: { ok: true, value: [] },
+        },
+      }),
+    );
+
+    await expect(pending).rejects.toThrow(
+      "Generation Worker returned the wrong puzzle type.",
+    );
+    client.dispose();
   });
 
   it("rejects pending and future work after a fatal Worker error", async () => {
@@ -132,9 +216,7 @@ describe("puzzle generation Worker boundary", () => {
     const client = createGenerationWorkerClient(() => worker);
     const pending = client.generate(EASY_SYMBOL_GRID_REQUEST);
 
-    worker.onerror?.(
-      new ErrorEvent("error", { message: "generation worker crashed" }),
-    );
+    worker.onerror?.(workerError("generation worker crashed"));
 
     await expect(pending).rejects.toThrow("generation worker crashed");
 
