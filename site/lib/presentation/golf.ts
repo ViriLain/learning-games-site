@@ -13,7 +13,7 @@ import type {
 
 export const GOLF_GRID_MARGIN = 24;
 export const GOLF_GRID_STEP = 32;
-/** Hard cap for presentation work; generated Golf holes currently stay below 425. */
+/** Hard cap for presentation work; generated Golf holes currently stay at or below 425. */
 export const GOLF_MAX_GRID_POINTS = 10_000;
 
 const GOLF_DIRECTIONS = [

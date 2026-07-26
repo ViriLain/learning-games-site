@@ -188,6 +188,52 @@ describe("buildGolfHolePresentation", () => {
     ]);
   });
 
+  it("keeps deliberately shuffled patch draw order while using terrain precedence", () => {
+    const hole = fixtureHole();
+    const shuffled: GolfHole = {
+      ...hole,
+      terrainPatches: [
+        hole.terrainPatches[2],
+        hole.terrainPatches[0],
+        hole.terrainPatches[1],
+      ],
+    };
+
+    const presentation = buildGolfHolePresentation(shuffled);
+
+    expect(
+      presentation.terrainPatches.map(
+        ({ key, terrain, coordinateLabel }) => ({
+          key,
+          terrain,
+          coordinateLabel,
+        }),
+      ),
+    ).toEqual([
+      {
+        key: "terrain-0-water-B3",
+        terrain: "water",
+        coordinateLabel: "B3",
+      },
+      {
+        key: "terrain-1-fairway-E2",
+        terrain: "fairway",
+        coordinateLabel: "E2",
+      },
+      {
+        key: "terrain-2-sand-H3",
+        terrain: "sand",
+        coordinateLabel: "H3",
+      },
+    ]);
+    expect(presentation.spatialSummary).toBe(
+      "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
+        "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
+        "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
+        "Slopes: A3 N, B3 NE, C3 E, D3 SE, E3 S, F3 SW, G3 W, H3 NW.",
+    );
+  });
+
   it("rotates a north-authored caret clockwise for every compass direction", () => {
     const presentation = buildGolfHolePresentation(fixtureHole());
 
