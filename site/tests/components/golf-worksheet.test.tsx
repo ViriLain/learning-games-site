@@ -59,6 +59,28 @@ afterEach(() => {
 });
 
 describe("GolfWorksheet", () => {
+  it("keeps the complete course identity in the ready worksheet heading", () => {
+    const course = fixtureCourse();
+    const { container } = render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const heading = container.querySelector<HTMLElement>(".worksheet-heading");
+
+    expect(heading).not.toBeNull();
+    expect(
+      within(heading!).getByRole("heading", {
+        level: 1,
+        name: "Golf course · Par 4 · 9 holes",
+      }),
+    ).toBeInTheDocument();
+    expect(within(heading!).getByText(course.seed)).toBeInTheDocument();
+    expect(within(heading!).getByText(course.courseCode)).toBeInTheDocument();
+  });
+
   it("renders nine uniquely identified full hole pages and isolated map IDs", () => {
     const { container } = render(
       <GolfWorksheet

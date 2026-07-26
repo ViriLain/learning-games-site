@@ -83,6 +83,15 @@ function fixtureHole(
   };
 }
 
+function withinWorksheetHeading(heading: HTMLElement) {
+  const worksheetHeading =
+    heading.closest<HTMLElement>(".worksheet-heading");
+  if (worksheetHeading === null) {
+    throw new Error("Expected a worksheet heading container.");
+  }
+  return within(worksheetHeading);
+}
+
 function fixtureCourse(
   identity: GolfCourseIdentity = IDENTITY,
 ): GolfCourse {
@@ -165,8 +174,12 @@ describe("Golf generator flow", () => {
       "Golf course generated. 1 hole generated. Answer-key preference saved.",
     );
     expect(generateCourse).toHaveBeenCalledExactlyOnceWith(IDENTITY);
-    expect(screen.getByText(IDENTITY.seed)).toBeInTheDocument();
-    expect(screen.getByText(IDENTITY.courseCode)).toBeInTheDocument();
+    expect(
+      withinWorksheetHeading(worksheetHeading).getByText(IDENTITY.seed),
+    ).toBeInTheDocument();
+    expect(
+      withinWorksheetHeading(worksheetHeading).getByText(IDENTITY.courseCode),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/printable rules, scorecard, and Speed Golf route key arrive in Plan 3/i),
     ).toBeInTheDocument();
@@ -262,7 +275,15 @@ describe("Golf generator flow", () => {
     const { generateCourse } = renderScreen({ createSeed });
 
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
-    await screen.findByText("g1-p4-h1:golf-11111111");
+    const firstHeading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Golf course · Par 4 · 1 hole",
+    });
+    expect(
+      withinWorksheetHeading(firstHeading).getByText(
+        "g1-p4-h1:golf-11111111",
+      ),
+    ).toBeInTheDocument();
     expect(document.getElementById("golf-seed-input")).toHaveValue("");
 
     await user.click(screen.getByRole("button", { name: "New worksheet" }));
@@ -271,7 +292,15 @@ describe("Golf generator flow", () => {
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    await screen.findByText("g1-p4-h1:golf-22222222");
+    const secondHeading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Golf course · Par 4 · 1 hole",
+    });
+    expect(
+      withinWorksheetHeading(secondHeading).getByText(
+        "g1-p4-h1:golf-22222222",
+      ),
+    ).toBeInTheDocument();
     expect(createSeed).toHaveBeenCalledTimes(2);
     expect(generateCourse.mock.calls.map(([identity]) => identity.courseCode))
       .toEqual([

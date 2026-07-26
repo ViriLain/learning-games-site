@@ -38,6 +38,20 @@ export function GolfWorksheet({
         <h1 id="golf-worksheet-title" ref={headingRef} tabIndex={-1}>
           Golf course · Par {course.par} · {course.holeCount} {holeLabel}
         </h1>
+        <dl>
+          <div>
+            <dt>Seed</dt>
+            <dd>
+              <code>{course.seed}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Course code</dt>
+            <dd>
+              <code>{course.courseCode}</code>
+            </dd>
+          </div>
+        </dl>
       </header>
 
       <WorksheetControls
