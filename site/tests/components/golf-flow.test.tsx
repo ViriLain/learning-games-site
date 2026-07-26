@@ -181,8 +181,15 @@ describe("Golf generator flow", () => {
       withinWorksheetHeading(worksheetHeading).getByText(IDENTITY.courseCode),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/printable rules, scorecard, and Speed Golf route key arrive in Plan 3/i),
+      screen.getByRole("region", {
+        name: "Golf rules and terrain legend",
+      }),
     ).toBeInTheDocument();
+    const scorecard = screen.getByRole("region", {
+      name: "Golf course scorecard",
+    });
+    expect(scorecard).toHaveClass("golf-print-page");
+    expect(scorecard).toHaveAttribute("data-print-page", "golf-scorecard");
     expect(
       screen.queryByRole("checkbox", { name: "Show answers on screen" }),
     ).not.toBeInTheDocument();

@@ -7,7 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GolfRules } from "../../components/worksheet/golf-rules";
 import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
-import type { GolfCourse, GolfHole } from "../../lib/puzzles/golf/types";
+import type {
+  GolfCourse,
+  GolfHole,
+  GolfHoleCount,
+} from "../../lib/puzzles/golf/types";
 
 function fixtureHole(holeNumber: number): GolfHole {
   return {
@@ -43,14 +47,16 @@ function fixtureHole(holeNumber: number): GolfHole {
   };
 }
 
-function fixtureCourse(): GolfCourse {
+function fixtureCourse(holeCount: GolfHoleCount = 9): GolfCourse {
   return {
     generatorVersion: 1,
     par: 4,
-    holeCount: 9,
+    holeCount,
     seed: "raw:seed/value",
-    courseCode: "g1-p4-h9:raw:seed/value",
-    holes: Array.from({ length: 9 }, (_, index) => fixtureHole(index + 1)),
+    courseCode: `g1-p4-h${holeCount}:raw:seed/value`,
+    holes: Array.from({ length: holeCount }, (_, index) =>
+      fixtureHole(index + 1),
+    ),
   };
 }
 
@@ -337,7 +343,7 @@ describe("GolfWorksheet", () => {
     }
   });
 
-  it("keeps the Plan 3 placeholder and forces the answer control off", () => {
+  it("forces the answer control off without retaining the developer placeholder", () => {
     const onNewWorksheet = vi.fn();
     const { container } = render(
       <GolfWorksheet
@@ -352,11 +358,178 @@ describe("GolfWorksheet", () => {
       "true",
     );
     expect(
-      screen.getByText(
+      screen.queryByText(
         "Printable rules, scorecard, and Speed Golf route key arrive in Plan 3.",
       ),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it.each([1, 3, 6, 9] as const)(
+    "renders a semantic dual-mode scorecard for a %i-hole course",
+    (holeCount) => {
+      const course = fixtureCourse(holeCount);
+      const { container } = render(
+        <GolfWorksheet
+          course={course}
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+        />,
+      );
+      const scorecard = screen.getByRole("region", {
+        name: "Golf course scorecard",
+      });
+      const table = within(scorecard).getByRole("table", {
+        name: "Golf course scorecard",
+      });
+
+      expect(scorecard).toHaveClass("golf-print-page", "golf-scorecard-page");
+      expect(scorecard).toHaveAttribute("data-print-page", "golf-scorecard");
+      expect(
+        container.querySelectorAll('[data-print-page="golf-scorecard"]'),
+      ).toHaveLength(1);
+      expect(
+        within(table)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent),
+      ).toEqual([
+        "Hole",
+        "Par",
+        "Dice Golf Strokes",
+        "Dice +/−",
+        "Speed Golf Strokes",
+        "Speed +/−",
+      ]);
+
+      const bodyRows = table.querySelectorAll("tbody tr");
+      expect(bodyRows).toHaveLength(holeCount);
+      bodyRows.forEach((row, index) => {
+        expect(
+          within(row as HTMLTableRowElement).getByRole("rowheader", {
+            name: `Hole ${index + 1}`,
+          }),
+        ).toBeInTheDocument();
+        expect(
+          within(row as HTMLTableRowElement).getAllByRole("cell")[0],
+        ).toHaveTextContent(/^4$/);
+      });
+
+      const totalsRow = within(table).getByRole("rowheader", {
+        name: "Totals",
+      }).closest("tr");
+      expect(totalsRow).not.toBeNull();
+      expect(
+        within(totalsRow!).getAllByRole("cell")[0],
+      ).toHaveTextContent(String(course.par * course.holeCount));
+    },
+  );
+
+  it("pairs every score field with a visible writing line and an explicit screen-reader label", () => {
+    const course = fixtureCourse(3);
+    render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const scorecard = screen.getByRole("region", {
+      name: "Golf course scorecard",
+    });
+    const table = within(scorecard).getByRole("table", {
+      name: "Golf course scorecard",
+    });
+    const fieldLabels = [
+      ...course.holes.flatMap((hole) => [
+        `Hole ${hole.holeNumber} Dice Golf strokes`,
+        `Hole ${hole.holeNumber} Dice Golf score to par`,
+        `Hole ${hole.holeNumber} Speed Golf strokes`,
+        `Hole ${hole.holeNumber} Speed Golf score to par`,
+      ]),
+      "Total Dice Golf strokes",
+      "Total Dice Golf score to par",
+      "Total Speed Golf strokes",
+      "Total Speed Golf score to par",
+    ];
+
+    expect(fieldLabels).toHaveLength(course.holeCount * 4 + 4);
+    for (const label of fieldLabels) {
+      const field = within(table).getByRole("cell", { name: label });
+      const screenReaderLabel = within(field).getByText(label);
+      const writingLine = field.querySelector<HTMLElement>(
+        '[aria-hidden="true"]',
+      );
+
+      expect(screenReaderLabel).toHaveClass("sr-only");
+      expect(writingLine).not.toBeNull();
+      expect(writingLine).toBeVisible();
+      expect(writingLine).not.toBeEmptyDOMElement();
+    }
+  });
+
+  it("provides exactly six labeled course-wide marks for Dice Golf mulligans only", () => {
+    render(
+      <GolfWorksheet
+        course={fixtureCourse(1)}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const scorecard = screen.getByRole("region", {
+      name: "Golf course scorecard",
+    });
+    const tracker = within(scorecard).getByRole("group", {
+      name: "Dice Golf only: course-wide mulligans",
+    });
+    const marks = within(tracker).getAllByRole("listitem");
+
+    expect(
+      within(tracker).getByText("Dice Golf only: course-wide mulligans"),
+    ).toBeVisible();
+    expect(marks).toHaveLength(6);
+    marks.forEach((mark, index) => {
+      const label = `Dice Golf mulligan ${index + 1}`;
+      const visibleMark = mark.querySelector<HTMLElement>(
+        '[aria-hidden="true"]',
+      );
+
+      expect(within(mark).getByText(label)).toHaveClass("sr-only");
+      expect(visibleMark).toBeVisible();
+      expect(visibleMark).not.toBeEmptyDOMElement();
+    });
+  });
+
+  it("orders rules, every hole, and the identified scorecard as print pages", () => {
+    const course = fixtureCourse(3);
+    const { container } = render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const scorecard = screen.getByRole("region", {
+      name: "Golf course scorecard",
+    });
+
+    expect(
+      Array.from(
+        container.querySelectorAll<HTMLElement>("[data-print-page]"),
+        (page) => page.dataset.printPage,
+      ),
+    ).toEqual([
+      "golf-rules",
+      "golf-hole-1",
+      "golf-hole-2",
+      "golf-hole-3",
+      "golf-scorecard",
+    ]);
+    expect(
+      within(scorecard).getByText(course.seed, { selector: "code" }),
+    ).toBeVisible();
+    expect(
+      within(scorecard).getByText(course.courseCode, { selector: "code" }),
+    ).toBeVisible();
   });
 
   it("rejects sparse course holes before allocating page and SVG IDs", () => {

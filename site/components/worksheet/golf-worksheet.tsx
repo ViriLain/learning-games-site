@@ -4,6 +4,8 @@ import type { Ref } from "react";
 
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
 import { GolfMap } from "./golf-map";
+import { GolfRules } from "./golf-rules";
+import { GolfScorecard } from "./golf-scorecard";
 import { WorksheetControls } from "./worksheet-controls";
 
 interface GolfWorksheetProps {
@@ -57,9 +59,7 @@ export function GolfWorksheet({
         showAnswers={false}
       />
 
-      <p className="status-card status-card--note">
-        Printable rules, scorecard, and Speed Golf route key arrive in Plan 3.
-      </p>
+      <GolfRules course={course} />
 
       <section aria-label="Printable Golf holes" className="printable-puzzles">
         {course.holes.map((hole) => (
@@ -92,6 +92,8 @@ export function GolfWorksheet({
           </article>
         ))}
       </section>
+
+      <GolfScorecard course={course} />
     </section>
   );
 }
