@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   KENKEN_PRESET_NAMES,
+  validateGolfSelection,
   validateKenKenSelection,
   validateSymbolGridSettings,
 } from "../../lib/puzzles/validation";
@@ -234,7 +235,7 @@ describe("worksheet count validation", () => {
     }
   });
 
-  it.each([0, 3, 5, 2.5, "", false])(
+  it.each([0, 3, 5, 6, 9, 2.5, "", false])(
     "rejects unsupported worksheet count %s",
     (worksheetCount) => {
       const result = validateSymbolGridSettings({
@@ -253,6 +254,155 @@ describe("worksheet count validation", () => {
       });
     },
   );
+});
+
+describe("validateGolfSelection", () => {
+  const validGolfSelection = {
+    par: "4",
+    holeCount: "6",
+    seed: "family-night",
+  } as const;
+
+  it("returns a canonical Golf course identity for valid form values", () => {
+    expect(validateGolfSelection(validGolfSelection)).toEqual({
+      ok: true,
+      value: {
+        generatorVersion: 1,
+        par: 4,
+        holeCount: 6,
+        seed: "family-night",
+        courseCode: "g1-p4-h6:family-night",
+      },
+    });
+  });
+
+  it.each([2, 6, 3.5, "", true, Number.POSITIVE_INFINITY])(
+    "rejects unsupported Golf par %s",
+    (par) => {
+      expect(validateGolfSelection({ ...validGolfSelection, par })).toEqual({
+        ok: false,
+        error: [
+          { field: "par", message: "Par must be 3, 4, or 5." },
+        ],
+      });
+    },
+  );
+
+  it.each([0, 2, 4, 5, 2.5, "", false, Number.NaN])(
+    "rejects unsupported Golf hole count %s",
+    (holeCount) => {
+      expect(
+        validateGolfSelection({ ...validGolfSelection, holeCount }),
+      ).toEqual({
+        ok: false,
+        error: [
+          {
+            field: "holeCount",
+            message: "Hole count must be 1, 3, 6, or 9.",
+          },
+        ],
+      });
+    },
+  );
+
+  it("uses a complete course code over invalid submitted settings", () => {
+    expect(
+      validateGolfSelection({
+        par: 2,
+        holeCount: 2,
+        seed: "g1-p5-h9:club:night",
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        generatorVersion: 1,
+        par: 5,
+        holeCount: 9,
+        seed: "club:night",
+        courseCode: "g1-p5-h9:club:night",
+      },
+    });
+  });
+
+  it.each([
+    "g2-p4-h6:family-night",
+    "g1-p4-h6:",
+    "g999999999999999999999999999999-p4-h6:family-night",
+  ])("maps unsupported or malformed course code %s to seed", (seed) => {
+    expect(validateGolfSelection({ ...validGolfSelection, seed })).toEqual({
+      ok: false,
+      error: [{ field: "seed", message: "Seed must be a valid course code or seed text." }],
+    });
+  });
+
+  it.each(["", " \t ", 2, "bad\u0000seed", "a".repeat(65)])(
+    "maps invalid raw seed %s to seed",
+    (seed) => {
+      expect(validateGolfSelection({ ...validGolfSelection, seed })).toEqual({
+        ok: false,
+        error: [
+          {
+            field: "seed",
+            message: "Seed must be a valid course code or seed text.",
+          },
+        ],
+      });
+    },
+  );
+
+  it.each([{}, [], null, 1, undefined])(
+    "returns all required errors for invalid top-level input %s",
+    (input) => {
+      expect(validateGolfSelection(input)).toEqual({
+        ok: false,
+        error: [
+          { field: "par", message: "Par must be 3, 4, or 5." },
+          {
+            field: "holeCount",
+            message: "Hole count must be 1, 3, 6, or 9.",
+          },
+          {
+            field: "seed",
+            message: "Seed must be a valid course code or seed text.",
+          },
+        ],
+      });
+    },
+  );
+
+  it("keeps multiple Golf validation errors in field order", () => {
+    expect(
+      validateGolfSelection({ par: 2, holeCount: 2, seed: "" }),
+    ).toEqual({
+      ok: false,
+      error: [
+        { field: "par", message: "Par must be 3, 4, or 5." },
+        {
+          field: "holeCount",
+          message: "Hole count must be 1, 3, 6, or 9.",
+        },
+        {
+          field: "seed",
+          message: "Seed must be a valid course code or seed text.",
+        },
+      ],
+    });
+  });
+
+  it("normalizes raw seeds while preserving colon-containing raw seeds", () => {
+    expect(
+      validateGolfSelection({ ...validGolfSelection, seed: "  club:night  " }),
+    ).toEqual({
+      ok: true,
+      value: {
+        generatorVersion: 1,
+        par: 4,
+        holeCount: 6,
+        seed: "club:night",
+        courseCode: "g1-p4-h6:club:night",
+      },
+    });
+  });
 });
 
 describe("validateKenKenSelection", () => {

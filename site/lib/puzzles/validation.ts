@@ -1,4 +1,13 @@
 import type { Result } from "./result";
+import {
+  normalizeGolfSeed,
+  parseGolfCourseInput,
+} from "./golf/seed";
+import type {
+  GolfCourseIdentity,
+  GolfHoleCount,
+  GolfPar,
+} from "./golf/types";
 
 export interface ValidationError<Field extends string = string> {
   readonly field: Field;
@@ -46,8 +55,15 @@ export interface ValidatedKenKenSelection {
   readonly worksheetCount: WorksheetCount;
 }
 
+export interface GolfSelectionInput {
+  readonly par?: unknown;
+  readonly holeCount?: unknown;
+  readonly seed?: unknown;
+}
+
 type SymbolGridField = keyof SymbolGridSettingsInput;
 type KenKenSelectionField = keyof KenKenSelectionInput;
+type GolfSelectionField = keyof GolfSelectionInput;
 
 const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
@@ -86,6 +102,18 @@ function integerInRange(
 function parseWorksheetCount(value: unknown): WorksheetCount | undefined {
   const parsed = toFiniteNumber(value);
   return parsed === 1 || parsed === 2 || parsed === 4 ? parsed : undefined;
+}
+
+function parseGolfPar(value: unknown): GolfPar | undefined {
+  const parsed = toFiniteNumber(value);
+  return parsed === 3 || parsed === 4 || parsed === 5 ? parsed : undefined;
+}
+
+function parseGolfHoleCount(value: unknown): GolfHoleCount | undefined {
+  const parsed = toFiniteNumber(value);
+  return parsed === 1 || parsed === 3 || parsed === 6 || parsed === 9
+    ? parsed
+    : undefined;
 }
 
 function normalizeInput(input: unknown): Record<string, unknown> {
@@ -261,4 +289,67 @@ export function validateKenKenSelection(
     ok: true,
     value: { presetName, worksheetCount },
   };
+}
+
+export function validateGolfSelection(
+  input?: unknown,
+): Result<
+  GolfCourseIdentity,
+  readonly ValidationError<GolfSelectionField>[]
+> {
+  const selection = normalizeInput(input);
+  const errors: ValidationError<GolfSelectionField>[] = [];
+
+  const parsedSeed =
+    typeof selection.seed === "string"
+      ? parseGolfCourseInput(selection.seed, 3, 1)
+      : undefined;
+
+  if (
+    parsedSeed?.ok &&
+    normalizeGolfSeed(selection.seed as string) === parsedSeed.value.courseCode
+  ) {
+    return { ok: true, value: parsedSeed.value };
+  }
+
+  const par = parseGolfPar(selection.par);
+  if (par === undefined) {
+    errors.push({ field: "par", message: "Par must be 3, 4, or 5." });
+  }
+
+  const holeCount = parseGolfHoleCount(selection.holeCount);
+  if (holeCount === undefined) {
+    errors.push({
+      field: "holeCount",
+      message: "Hole count must be 1, 3, 6, or 9.",
+    });
+  }
+
+  if (parsedSeed === undefined || !parsedSeed.ok) {
+    errors.push({
+      field: "seed",
+      message: "Seed must be a valid course code or seed text.",
+    });
+  }
+
+  if (errors.length > 0 || par === undefined || holeCount === undefined) {
+    return { ok: false, error: errors };
+  }
+
+  const courseIdentity = parseGolfCourseInput(
+    selection.seed as string,
+    par,
+    holeCount,
+  );
+  return courseIdentity.ok
+    ? { ok: true, value: courseIdentity.value }
+    : {
+        ok: false,
+        error: [
+          {
+            field: "seed",
+            message: "Seed must be a valid course code or seed text.",
+          },
+        ],
+      };
 }
