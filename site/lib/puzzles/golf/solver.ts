@@ -1,5 +1,5 @@
 import { enumerateSpeedGolfStrokes } from "./rules";
-import { coordinateKey } from "./terrain";
+import { coordinateKey, isInBounds, sameCoordinate } from "./terrain";
 import type {
   GolfCoordinate,
   GolfHoleLayout,
@@ -39,6 +39,7 @@ export function solveGolfHole(
   nodeBudget: number = DEFAULT_NODE_BUDGET,
 ): readonly GolfStroke[] | null {
   assertNodeBudget(nodeBudget);
+  validateLayout(layout);
 
   const teeKey = coordinateKey(layout.tee);
   const visited = new Set([teeKey]);
@@ -109,11 +110,23 @@ function reconstructRoute(
   }
 
   reversedRoute.reverse();
-  return Object.freeze(reversedRoute);
+  return reversedRoute;
 }
 
 function assertNodeBudget(nodeBudget: number): void {
   if (!Number.isSafeInteger(nodeBudget) || nodeBudget <= 0) {
     throw new RangeError("Golf search node budget must be a positive safe integer.");
+  }
+}
+
+function validateLayout(layout: GolfHoleLayout): void {
+  if (!isInBounds(layout, layout.tee)) {
+    throw new RangeError("Golf layout tee must be inside the board.");
+  }
+  if (!isInBounds(layout, layout.hole)) {
+    throw new RangeError("Golf layout hole must be inside the board.");
+  }
+  if (sameCoordinate(layout.tee, layout.hole)) {
+    throw new RangeError("Golf layout tee and hole must be distinct.");
   }
 }

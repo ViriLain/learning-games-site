@@ -222,9 +222,33 @@ describe("solveGolfHole", () => {
       hole: { column: 8, row: 7 },
     });
 
-    expect(() => solveGolfHole(distantHole, 1)).toThrow(
+    let thrown: unknown;
+    try {
+      solveGolfHole(distantHole, 1);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(GolfSearchBudgetExhausted);
+    expect(thrown).toMatchObject({
+      name: "GolfSearchBudgetExhausted",
+      maxNodes: 1,
+      expandedNodes: 1,
+      message:
+        "Golf search exhausted its 1-node budget after expanding 1 nodes.",
+    });
+  });
+
+  it("may solve on exactly the final expansion allowed by the node budget", () => {
+    const twoExpansionHole = layout({
+      width: 7,
+      hole: { column: 5, row: 0 },
+    });
+
+    expect(() => solveGolfHole(twoExpansionHole, 1)).toThrow(
       GolfSearchBudgetExhausted,
     );
+    expect(solveGolfHole(twoExpansionHole, 2)).toHaveLength(2);
   });
 
   it("preserves the requested landing beyond a one-space overshoot", () => {
@@ -255,5 +279,32 @@ describe("solveGolfHole", () => {
     Number.MAX_SAFE_INTEGER + 1,
   ])("rejects invalid node budget %s", (nodeBudget) => {
     expect(() => solveGolfHole(layout(), nodeBudget)).toThrow(RangeError);
+  });
+
+  it("rejects an out-of-bounds tee", () => {
+    expect(() =>
+      solveGolfHole(layout({ tee: { column: 8, row: 0 } })),
+    ).toThrow(RangeError);
+  });
+
+  it("rejects an out-of-bounds hole", () => {
+    expect(() =>
+      solveGolfHole(layout({ hole: { column: 7, row: 1 } })),
+    ).toThrow(RangeError);
+  });
+
+  it.each([
+    ["zero width", { width: 0 }],
+    ["negative height", { height: -1 }],
+    ["fractional width", { width: 1.5 }],
+    ["unsafe height", { height: Number.MAX_SAFE_INTEGER + 1 }],
+  ] as const)("rejects a layout with %s", (_case, overrides) => {
+    expect(() => solveGolfHole(layout(overrides))).toThrow(RangeError);
+  });
+
+  it("rejects a tee that is already on the hole", () => {
+    expect(() =>
+      solveGolfHole(layout({ hole: { column: 0, row: 0 } })),
+    ).toThrow(RangeError);
   });
 });
