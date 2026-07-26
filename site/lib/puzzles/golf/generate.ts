@@ -4,7 +4,7 @@ import {
   type RandomSource,
 } from "../random";
 import { GOLF_DIRECTIONS, enumerateSpeedGolfStrokes } from "./rules";
-import { deriveGolfHoleSeed } from "./seed";
+import { deriveGolfHoleSeed, parseGolfCourseInput } from "./seed";
 import { solveGolfHole } from "./solver";
 import {
   coordinateKey,
@@ -30,7 +30,8 @@ import type {
   GolfTerrainPatch,
 } from "./types";
 
-const DEFAULT_MAX_ATTEMPTS = 250;
+const MAX_GENERATION_ATTEMPTS = 250;
+const DEFAULT_MAX_ATTEMPTS = MAX_GENERATION_ATTEMPTS;
 const DEFAULT_SOLVER_NODE_BUDGET = 1_000;
 
 const DIMENSIONS_BY_PAR: Readonly<
@@ -130,7 +131,7 @@ export function generateGolfCourse(
   solverNodeBudget: number = DEFAULT_SOLVER_NODE_BUDGET,
 ): GolfGenerationResult {
   validateIdentity(identity);
-  assertNonNegativeSafeInteger(maxAttempts, "Golf maximum attempts");
+  assertMaxAttempts(maxAttempts);
   assertPositiveSafeInteger(
     solverNodeBudget,
     "Golf solver node budget",
@@ -665,6 +666,32 @@ function validateIdentity(identity: GolfCourseIdentity): void {
   ) {
     throw new RangeError("Golf hole count must be 1, 3, 6, or 9.");
   }
+  if (typeof identity.seed !== "string") {
+    throw new RangeError("Golf seed must be a string.");
+  }
+  const expectedCourseCode =
+    `g${identity.generatorVersion}-p${identity.par}` +
+    `-h${identity.holeCount}:${identity.seed}`;
+  if (identity.courseCode !== expectedCourseCode) {
+    throw new RangeError(
+      "Golf course code must exactly match its generator identity.",
+    );
+  }
+
+  const parsedIdentity = parseGolfCourseInput(
+    expectedCourseCode,
+    identity.par,
+    identity.holeCount,
+  );
+  if (
+    !parsedIdentity.ok ||
+    parsedIdentity.value.seed !== identity.seed ||
+    parsedIdentity.value.courseCode !== expectedCourseCode
+  ) {
+    throw new RangeError(
+      "Golf seed must be valid, trimmed, and NFC-normalized.",
+    );
+  }
 }
 
 function assertGolfPar(value: number): asserts value is GolfPar {
@@ -677,9 +704,15 @@ function isGolfPar(value: number): value is GolfPar {
   return value === 3 || value === 4 || value === 5;
 }
 
-function assertNonNegativeSafeInteger(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new RangeError(`${label} must be a non-negative safe integer.`);
+function assertMaxAttempts(value: number): void {
+  if (
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > MAX_GENERATION_ATTEMPTS
+  ) {
+    throw new RangeError(
+      `Golf maximum attempts must be a safe integer from 0 through ${MAX_GENERATION_ATTEMPTS}.`,
+    );
   }
 }
 

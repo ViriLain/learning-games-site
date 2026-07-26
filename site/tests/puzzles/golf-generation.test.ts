@@ -17,6 +17,7 @@ import {
   treeAt,
 } from "../../lib/puzzles/golf/terrain";
 import type {
+  GolfCandidateFeatureIssue,
   GolfCoordinate,
   GolfCourseIdentity,
   GolfDirection,
@@ -222,6 +223,19 @@ function chebyshevDistance(
   );
 }
 
+function layoutSignature(layout: GolfHoleLayout): GolfHoleLayout {
+  return {
+    width: layout.width,
+    height: layout.height,
+    tee: layout.tee,
+    hole: layout.hole,
+    terrainPatches: layout.terrainPatches,
+    trees: layout.trees,
+    slopes: layout.slopes,
+    par: layout.par,
+  };
+}
+
 function hasPuttOnlyRoute(layout: GolfHoleLayout): boolean {
   const queue = [layout.tee];
   const visited = new Set([coordinateKey(layout.tee)]);
@@ -366,6 +380,29 @@ describe("generateGolfCourse", () => {
     expect(nine.holes.slice(0, 3)).toEqual(three.holes);
   });
 
+  it("uses the seed to change the generated layout", () => {
+    const first = expectSuccess(
+      generateGolfCourse(identity(4, 1, "layout-seed-alpha")),
+    );
+    const second = expectSuccess(
+      generateGolfCourse(identity(4, 1, "layout-seed-beta")),
+    );
+
+    expect(layoutSignature(first.holes[0])).not.toEqual(
+      layoutSignature(second.holes[0]),
+    );
+  });
+
+  it("derives independent layouts for different holes of one course", () => {
+    const course = expectSuccess(
+      generateGolfCourse(identity(4, 3, "independent-holes")),
+    );
+
+    expect(layoutSignature(course.holes[0])).not.toEqual(
+      layoutSignature(course.holes[1]),
+    );
+  });
+
   it.each([
     ["generator version", { generatorVersion: 2 }],
     ["par", { par: 2 }],
@@ -380,8 +417,50 @@ describe("generateGolfCourse", () => {
   });
 
   it.each([
+    ["empty", ""],
+    ["leading whitespace", " family-night"],
+    ["trailing whitespace", "family-night "],
+    ["control character", "family\u0000night"],
+    ["non-NFC", "Cafe\u0301"],
+    ["overlong", "x".repeat(65)],
+  ])("rejects an %s runtime seed", (_case, seed) => {
+    const malformed = {
+      ...identity(3),
+      seed,
+      courseCode: `g1-p3-h1:${seed}`,
+    };
+
+    expect(() => generateGolfCourse(malformed)).toThrow(RangeError);
+  });
+
+  it.each([
+    ["generator version", "g2-p3-h1:family-night"],
+    ["seed", "g1-p3-h1:other-seed"],
+    ["par", "g1-p4-h1:family-night"],
+    ["hole count", "g1-p3-h3:family-night"],
+  ])("rejects a course code with mismatched %s metadata", (_case, courseCode) => {
+    const malformed = {
+      ...identity(3),
+      courseCode,
+    };
+
+    expect(() => generateGolfCourse(malformed)).toThrow(RangeError);
+  });
+
+  it("treats a course-code-shaped seed as literal seed data", () => {
+    const nestedSeed = "g1-p3-h1:nested";
+    const nestedIdentity = identity(3, 1, nestedSeed);
+    const course = expectSuccess(generateGolfCourse(nestedIdentity));
+
+    expect(course.seed).toBe(nestedSeed);
+    expect(course.courseCode).toBe(`g1-p3-h1:${nestedSeed}`);
+  });
+
+  it.each([
     ["negative max attempts", -1, 1_000],
     ["fractional max attempts", 1.5, 1_000],
+    ["above retry ceiling", 251, 1_000],
+    ["maximum safe max attempts", Number.MAX_SAFE_INTEGER, 1_000],
     ["unsafe max attempts", Number.MAX_SAFE_INTEGER + 1, 1_000],
     ["zero solver budget", 1, 0],
     ["negative solver budget", 1, -1],
@@ -395,6 +474,10 @@ describe("generateGolfCourse", () => {
       ).toThrow(RangeError);
     },
   );
+
+  it("allows the documented maximum of 250 attempts", () => {
+    expect(generateGolfCourse(identity(3), 250).ok).toBe(true);
+  });
 
   it("returns typed retry exhaustion without making an attempt", () => {
     expect(generateGolfCourse(identity(5, 9, "no-attempts"), 0)).toEqual({
@@ -479,6 +562,179 @@ describe("validateGolfCandidate", () => {
           "insufficient_trees",
           "insufficient_slopes",
         ]),
+      },
+    });
+  });
+
+  const validCandidate = validPar3Layout();
+  it.each(
+    [
+      {
+        invariant: "exact dimensions",
+        layout: validPar3Layout({
+          width: 14,
+        }),
+        reasons: ["invalid_dimensions"],
+      },
+      {
+        invariant: "matching par",
+        layout: validPar3Layout({
+          par: 4,
+        }),
+        reasons: ["invalid_par"],
+      },
+      {
+        invariant: "effective fairway quota after sand precedence",
+        layout: validPar3Layout({
+          terrainPatches: [
+            ...validCandidate.terrainPatches,
+            patch("sand", 10, 2),
+          ],
+        }),
+        reasons: ["insufficient_fairway"],
+      },
+      {
+        invariant: "effective sand quota after water precedence",
+        layout: validPar3Layout({
+          terrainPatches: [
+            ...validCandidate.terrainPatches,
+            patch("water", 9, 10),
+          ],
+        }),
+        reasons: ["insufficient_sand"],
+      },
+      {
+        invariant: "effective water quota",
+        layout: validPar3Layout({
+          terrainPatches: validCandidate.terrainPatches.filter(
+            ({ terrain }) => terrain !== "water",
+          ),
+        }),
+        reasons: ["insufficient_water"],
+      },
+      {
+        invariant: "duplicate point feature",
+        layout: validPar3Layout({
+          slopes: [
+            {
+              position: validCandidate.trees[0],
+              direction: "E",
+            },
+          ],
+        }),
+        reasons: ["duplicate_point_feature"],
+      },
+      {
+        invariant: "endpoint placement",
+        layout: validPar3Layout({
+          hole: { column: 1, row: 7 },
+        }),
+        reasons: ["invalid_endpoint_placement"],
+      },
+      {
+        invariant: "tee underlying rough",
+        layout: validPar3Layout({
+          terrainPatches: [
+            ...validCandidate.terrainPatches,
+            patch("fairway", 1, 1),
+          ],
+        }),
+        reasons: ["tee_not_on_rough"],
+      },
+      {
+        invariant: "legal hole terrain",
+        layout: validPar3Layout({
+          terrainPatches: [
+            ...validCandidate.terrainPatches,
+            patch("water", 1, 8),
+          ],
+        }),
+        reasons: ["illegal_hole"],
+      },
+      {
+        invariant: "feature distance from endpoint",
+        layout: validPar3Layout({
+          slopes: [
+            {
+              position: { column: 2, row: 2 },
+              direction: "E",
+            },
+          ],
+        }),
+        reasons: ["feature_too_close_to_endpoint"],
+      },
+      {
+        invariant: "valid terrain patch geometry",
+        layout: validPar3Layout({
+          terrainPatches: [
+            {
+              ...validCandidate.terrainPatches[0],
+              radiusColumns: 0,
+            },
+            ...validCandidate.terrainPatches.slice(1),
+          ],
+        }),
+        reasons: ["invalid_terrain_patch"],
+      },
+      {
+        invariant: "in-bounds point feature",
+        layout: validPar3Layout({
+          trees: [
+            { column: 13, row: 4 },
+            ...validCandidate.trees.slice(1),
+          ],
+        }),
+        reasons: ["invalid_point_feature"],
+      },
+      {
+        invariant: "well-formed point feature",
+        layout: validPar3Layout({
+          slopes: [
+            {
+              position: { column: 6.5, row: 12 },
+              direction: "E",
+            },
+          ],
+        }),
+        reasons: ["invalid_point_feature", "insufficient_slopes"],
+      },
+      {
+        invariant: "valid slope exit",
+        layout: validPar3Layout({
+          slopes: [
+            {
+              position: { column: 12, row: 12 },
+              direction: "E",
+            },
+          ],
+        }),
+        reasons: ["invalid_slope_exit"],
+      },
+      {
+        invariant: "minimum distinct tree quota",
+        layout: validPar3Layout({
+          trees: validCandidate.trees.slice(0, 3),
+        }),
+        reasons: ["insufficient_trees"],
+      },
+      {
+        invariant: "minimum slope quota",
+        layout: validPar3Layout({
+          slopes: [],
+        }),
+        reasons: ["insufficient_slopes"],
+      },
+    ] satisfies readonly {
+      invariant: string;
+      layout: GolfHoleLayout;
+      reasons: readonly GolfCandidateFeatureIssue[];
+    }[],
+  )("rejects an isolated invalid $invariant", ({ layout, reasons }) => {
+    expect(validateGolfCandidate(layout, 3)).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_features",
+        reasons,
       },
     });
   });
