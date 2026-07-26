@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GolfRules } from "../../components/worksheet/golf-rules";
+import { GolfScorecard } from "../../components/worksheet/golf-scorecard";
 import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
 import type {
   GolfCourse,
@@ -258,6 +259,117 @@ describe("GolfRules", () => {
         /Dice Golf, par is a benchmark, not a guaranteed score/i,
       ),
     ).toBeVisible();
+  });
+});
+
+describe("GolfScorecard validation", () => {
+  it("rejects an unsupported course par before printing a scorecard", () => {
+    const malformed = {
+      ...fixtureCourse(1),
+      par: 2,
+    } as unknown as GolfCourse;
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course par must be 3, 4, or 5.",
+    );
+  });
+
+  it("rejects an unsupported hole count before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holeCount: 2,
+      holes: course.holes.slice(0, 2),
+    } as unknown as GolfCourse;
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course hole count must be 1, 3, 6, or 9.",
+    );
+  });
+
+  it("rejects non-array holes before printing a scorecard", () => {
+    const malformed = {
+      ...fixtureCourse(1),
+      holes: null,
+    } as unknown as GolfCourse;
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course holes must be an array.",
+    );
+  });
+
+  it("rejects sparse holes before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: Array<GolfHole>(course.holeCount),
+    };
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course holes must be a dense array.",
+    );
+  });
+
+  it("rejects an explicit missing hole before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 1 ? undefined : hole,
+      ),
+    } as unknown as GolfCourse;
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course hole 2 must be an object.",
+    );
+  });
+
+  it("rejects a holes/count length mismatch before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: course.holes.slice(0, 1),
+    };
+
+    expectScorecardRejection(
+      malformed,
+      "A Golf course must contain the number of holes in its identity.",
+    );
+  });
+
+  it("rejects duplicate or nonsequential hole numbering before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 1 ? { ...hole, holeNumber: 1 } : hole,
+      ),
+    };
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course hole 2 must have holeNumber 2.",
+    );
+  });
+
+  it("rejects a hole par mismatch before printing a scorecard", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 0 ? { ...hole, par: 5 as const } : hole,
+      ),
+    };
+
+    expectScorecardRejection(
+      malformed,
+      "Golf course hole 1 par must match course par.",
+    );
   });
 });
 
@@ -636,3 +748,22 @@ describe("GolfWorksheet", () => {
     );
   });
 });
+
+function expectScorecardRejection(
+  course: GolfCourse,
+  message: string,
+): void {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+
+  try {
+    expect(() =>
+      render(<GolfScorecard course={course} />, { container }),
+    ).toThrow(message);
+    expect(
+      container.querySelector('[data-print-page="golf-scorecard"]'),
+    ).toBeNull();
+  } finally {
+    container.remove();
+  }
+}
