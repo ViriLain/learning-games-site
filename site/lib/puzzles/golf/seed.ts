@@ -73,7 +73,7 @@ export function hashGolfSeed(seed: string): number {
 }
 
 export function deriveGolfHoleSeed(seed: string, holeNumber: number): number {
-  return hashGolfSeed(`${seed}:${holeNumber}`);
+  return hashGolfSeed(`${seed}#${holeNumber}`);
 }
 
 function createCourseIdentity(

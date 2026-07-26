@@ -118,11 +118,11 @@ describe("golf seed hashing", () => {
   });
 
   it("derives stable seeds that vary by one-based hole number", () => {
-    expect(deriveGolfHoleSeed("family-night", 1)).toBe(0x80b7_868b);
+    expect(deriveGolfHoleSeed("family-night", 1)).toBe(0xf4ce_0376);
     expect(deriveGolfHoleSeed("family-night", 1)).toBe(
       deriveGolfHoleSeed("family-night", 1),
     );
-    expect(deriveGolfHoleSeed("family-night", 2)).toBe(0x81b7_881e);
+    expect(deriveGolfHoleSeed("family-night", 2)).toBe(0xf3ce_01e3);
   });
 
   it("keeps the first three hole seeds identical across course lengths", () => {
