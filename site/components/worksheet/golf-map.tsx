@@ -10,7 +10,8 @@ export interface GolfMapProps {
 
 export function GolfMap({ hole, id }: GolfMapProps) {
   const generatedId = useId();
-  const baseId = sanitizeId(id ?? `golf-map-${generatedId}`);
+  const baseId =
+    id === undefined ? buildFallbackId(generatedId) : requireExplicitId(id);
   const titleId = `${baseId}-title`;
   const descriptionId = `${baseId}-description`;
   const presentation = buildGolfHolePresentation(hole);
@@ -19,7 +20,8 @@ export function GolfMap({ hole, id }: GolfMapProps) {
     <svg
       className="golf-map"
       role="img"
-      aria-labelledby={`${titleId} ${descriptionId}`}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       viewBox={presentation.viewBox.value}
     >
       <title id={titleId}>{presentation.title}</title>
@@ -51,15 +53,21 @@ export function GolfMap({ hole, id }: GolfMapProps) {
         ))}
       </g>
 
-      <g className="golf-map__tree-layer">
+      <g className="golf-map__tree-layer" fill="currentColor">
         {presentation.trees.map((tree) => (
           <g
             key={tree.key}
             className="golf-map__tree"
             transform={`translate(${tree.x} ${tree.y})`}
           >
-            <path d="M 0 -9 L 7 3 H 3 L 8 9 H -8 L -3 3 H -7 Z" />
-            <path d="M -1.5 9 V 13 H 1.5 V 9 Z" />
+            <path
+              d="M 0 -9 L 7 3 H 3 L 8 9 H -8 L -3 3 H -7 Z"
+              fill="currentColor"
+            />
+            <path
+              d="M -1.5 9 V 13 H 1.5 V 9 Z"
+              fill="currentColor"
+            />
           </g>
         ))}
       </g>
@@ -98,10 +106,20 @@ export function GolfMap({ hole, id }: GolfMapProps) {
   );
 }
 
-function sanitizeId(value: string): string {
-  const sanitized = value
-    .trim()
+const SAFE_EXPLICIT_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+function requireExplicitId(value: string): string {
+  if (!SAFE_EXPLICIT_ID.test(value)) {
+    throw new RangeError(
+      "Golf map id must start with a letter and contain only letters, numbers, underscores, or hyphens.",
+    );
+  }
+  return value;
+}
+
+function buildFallbackId(generatedId: string): string {
+  const sanitized = generatedId
     .replace(/[^A-Za-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return sanitized === "" ? "golf-map" : sanitized;
+  return `golf-map-${sanitized === "" ? "generated" : sanitized}`;
 }

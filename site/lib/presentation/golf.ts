@@ -1,4 +1,7 @@
-import { formatGolfCoordinate } from "../puzzles/golf/terrain";
+import {
+  formatGolfCoordinate,
+  terrainAt,
+} from "../puzzles/golf/terrain";
 import type {
   GolfClub,
   GolfCoordinate,
@@ -10,6 +13,8 @@ import type {
 
 export const GOLF_GRID_MARGIN = 24;
 export const GOLF_GRID_STEP = 32;
+/** Hard cap for presentation work; generated Golf holes currently stay below 425. */
+export const GOLF_MAX_GRID_POINTS = 10_000;
 
 const GOLF_DIRECTIONS = [
   "N",
@@ -66,6 +71,8 @@ export interface GolfHolePresentation {
   readonly holeNumber: number;
   readonly par: GolfHole["par"];
   readonly title: string;
+  readonly intro: string;
+  readonly spatialSummary: string;
   readonly description: string;
   readonly viewBox: GolfViewBoxPresentation;
   readonly gridPoints: readonly GolfPointPresentation[];
@@ -113,6 +120,7 @@ export function buildGolfHolePresentation(
     }),
   ).flat();
 
+  // Visual terrain draw order is data-defined. Do not sort source patches.
   const terrainPatches = hole.terrainPatches.map((patch, index) => {
     const coordinateLabel = formatGolfCoordinate(patch.center);
     return {
@@ -139,6 +147,15 @@ export function buildGolfHolePresentation(
       rotation: SLOPE_ROTATIONS[slope.direction],
     };
   });
+  const intro = `Hole ${hole.holeNumber}, Par ${hole.par}. ${hole.width} by ${
+    hole.height
+  } grid. Tee at ${tee.coordinateLabel}. Hole at ${
+    target.coordinateLabel
+  }. ${countLabel(hole.trees.length, "tree")}. ${countLabel(
+    hole.slopes.length,
+    "slope",
+  )}.`;
+  const spatialSummary = buildSpatialSummary(hole);
 
   return {
     width: hole.width,
@@ -146,14 +163,9 @@ export function buildGolfHolePresentation(
     holeNumber: hole.holeNumber,
     par: hole.par,
     title: `Hole ${hole.holeNumber}, Par ${hole.par}`,
-    description: `Hole ${hole.holeNumber}, Par ${hole.par}. ${hole.width} by ${
-      hole.height
-    } grid. Tee at ${tee.coordinateLabel}. Hole at ${
-      target.coordinateLabel
-    }. ${countLabel(hole.trees.length, "tree")}. ${countLabel(
-      hole.slopes.length,
-      "slope",
-    )}.`,
+    intro,
+    spatialSummary,
+    description: `${intro} ${spatialSummary}`,
     viewBox: {
       width: viewBoxWidth,
       height: viewBoxHeight,
@@ -223,6 +235,7 @@ function validateHole(hole: GolfHole): void {
   }
   requirePositiveSafeInteger(hole.width, "Golf hole width");
   requirePositiveSafeInteger(hole.height, "Golf hole height");
+  requireGridPointCount(hole.width, hole.height);
   requirePositiveSafeInteger(hole.holeNumber, "Golf hole number");
   if (hole.par !== 3 && hole.par !== 4 && hole.par !== 5) {
     throw new RangeError("Golf hole par must be 3, 4, or 5.");
@@ -349,6 +362,51 @@ function copyCoordinate(coordinate: GolfCoordinate): GolfCoordinate {
   return { column: coordinate.column, row: coordinate.row };
 }
 
+function buildSpatialSummary(hole: GolfHole): string {
+  const terrainCoordinates = {
+    fairway: [] as string[],
+    sand: [] as string[],
+    water: [] as string[],
+  };
+
+  // Accessible terrain follows gameplay precedence, independently of draw order.
+  for (let row = 0; row < hole.height; row += 1) {
+    for (let column = 0; column < hole.width; column += 1) {
+      const coordinate = { column, row };
+      const terrain = terrainAt(hole, coordinate);
+      if (
+        terrain === "fairway" ||
+        terrain === "sand" ||
+        terrain === "water"
+      ) {
+        terrainCoordinates[terrain].push(formatGolfCoordinate(coordinate));
+      }
+    }
+  }
+
+  const trees = formatCoordinateList(
+    hole.trees.map((tree) => formatGolfCoordinate(tree)),
+  );
+  const slopes = formatCoordinateList(
+    hole.slopes.map(
+      (slope) =>
+        `${formatGolfCoordinate(slope.position)} ${slope.direction}`,
+    ),
+  );
+
+  return `Terrain: fairway ${formatCoordinateList(
+    terrainCoordinates.fairway,
+  )}; sand ${formatCoordinateList(
+    terrainCoordinates.sand,
+  )}; water ${formatCoordinateList(
+    terrainCoordinates.water,
+  )}. Rough is every remaining unlisted grid point. Trees: ${trees}. Slopes: ${slopes}.`;
+}
+
+function formatCoordinateList(coordinates: readonly string[]): string {
+  return coordinates.length === 0 ? "none" : coordinates.join(", ");
+}
+
 function countLabel(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
@@ -410,6 +468,19 @@ function requireSafeInteger(
   if (typeof value !== "number" || !Number.isSafeInteger(value)) {
     throw new TypeError(`${name} must be a safe integer.`);
   }
+}
+
+function requireGridPointCount(width: number, height: number): number {
+  const pointCount = width * height;
+  if (!Number.isSafeInteger(pointCount)) {
+    throw new RangeError("Golf grid point count must be a safe integer.");
+  }
+  if (pointCount > GOLF_MAX_GRID_POINTS) {
+    throw new RangeError(
+      `Golf grid cannot exceed ${GOLF_MAX_GRID_POINTS} points.`,
+    );
+  }
+  return pointCount;
 }
 
 function gridExtent(pointCount: number): number {

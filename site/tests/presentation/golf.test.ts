@@ -6,6 +6,7 @@ import { GolfMap } from "../../components/worksheet/golf-map";
 import {
   GOLF_GRID_MARGIN,
   GOLF_GRID_STEP,
+  GOLF_MAX_GRID_POINTS,
   buildGolfHolePresentation,
   buildGolfRoutePresentation,
 } from "../../lib/presentation/golf";
@@ -249,7 +250,11 @@ describe("buildGolfHolePresentation", () => {
 
     expect(presentation.title).toBe("Hole 7, Par 4");
     expect(presentation.description).toBe(
-      "Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes.",
+      "Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes. " +
+        "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
+        "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
+        "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
+        "Slopes: A3 N, B3 NE, C3 E, D3 SE, E3 S, F3 SW, G3 W, H3 NW.",
     );
     expect(JSON.stringify(hole)).toBe(snapshot);
     expect(presentation.terrainPatches).not.toBe(hole.terrainPatches);
@@ -297,6 +302,33 @@ describe("buildGolfHolePresentation", () => {
 
     expect(() => buildGolfHolePresentation(invalid)).toThrow(errorType);
     expect(() => buildGolfHolePresentation(invalid)).toThrow(message);
+  });
+
+  it("rejects an unsafe grid product before allocating grid points", () => {
+    const invalid: GolfHole = {
+      ...fixtureHole(),
+      width: Number.MAX_SAFE_INTEGER,
+      height: 2,
+    };
+
+    expect(() => buildGolfHolePresentation(invalid)).toThrow(RangeError);
+    expect(() => buildGolfHolePresentation(invalid)).toThrow(
+      "Golf grid point count must be a safe integer.",
+    );
+  });
+
+  it("rejects grids above the strict presentation point limit", () => {
+    const invalid: GolfHole = {
+      ...fixtureHole(),
+      width: 101,
+      height: 100,
+    };
+
+    expect(GOLF_MAX_GRID_POINTS).toBe(10_000);
+    expect(() => buildGolfHolePresentation(invalid)).toThrow(RangeError);
+    expect(() => buildGolfHolePresentation(invalid)).toThrow(
+      "Golf grid cannot exceed 10000 points.",
+    );
   });
 });
 
@@ -367,6 +399,54 @@ describe("buildGolfRoutePresentation", () => {
     expect(route[0].resolvedLanding).not.toBe(strokes[0].resolvedLanding);
     expect(JSON.stringify(strokes)).toBe(snapshot);
   });
+
+  it("pluralizes a zero-distance request", () => {
+    const [stroke] = buildGolfRoutePresentation([
+      {
+        club: "putter",
+        direction: "N",
+        requestedDistance: 0,
+        requestedLanding: { column: 0, row: 0 },
+        resolvedLanding: { column: 0, row: 0 },
+        slopeRoll: null,
+        overshoot: false,
+        completesHole: false,
+      },
+    ]);
+
+    expect(stroke.requestedDistanceLabel).toBe("0 spaces");
+    expect(stroke.description).toBe(
+      "Stroke 1: putter N, 0 spaces to A1; final A1.",
+    );
+  });
+
+  it("rejects sparse route arrays", () => {
+    const sparse = Array<GolfStroke>(1);
+
+    expect(() => buildGolfRoutePresentation(sparse)).toThrow(
+      "Golf route must be a dense array.",
+    );
+  });
+
+  it.each([
+    [
+      "club",
+      { club: "wedge" },
+      "Golf stroke 0 has an invalid club.",
+    ],
+    [
+      "requested landing",
+      { requestedLanding: { column: 0.5, row: 0 } },
+      "Golf stroke 0 requested landing column must be a safe integer.",
+    ],
+  ] as const)("rejects a malformed %s", (_label, overrides, message) => {
+    const invalid = {
+      ...fixtureHole().solution[0],
+      ...overrides,
+    } as unknown as GolfStroke;
+
+    expect(() => buildGolfRoutePresentation([invalid])).toThrow(message);
+  });
 });
 
 describe("GolfMap", () => {
@@ -376,20 +456,37 @@ describe("GolfMap", () => {
     );
 
     expect(markup).toContain(
-      '<svg class="golf-map" role="img" aria-labelledby="seventh-hole-title seventh-hole-description"',
+      '<svg class="golf-map" role="img" aria-labelledby="seventh-hole-title" aria-describedby="seventh-hole-description"',
     );
     expect(markup).toContain(
       '<title id="seventh-hole-title">Hole 7, Par 4</title>',
     );
     expect(markup).toContain(
-      '<desc id="seventh-hole-description">Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes.</desc>',
+      '<desc id="seventh-hole-description">Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes. ' +
+        "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
+        "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
+        "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
+        "Slopes: A3 N, B3 NE, C3 E, D3 SE, E3 S, F3 SW, G3 W, H3 NW.</desc>",
     );
     expect(markup).toContain('class="golf-map__terrain-layer"');
     expect(markup.match(/<ellipse /g)).toHaveLength(3);
     expect(markup).toContain('class="golf-map__grid-layer"');
     expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
     expect(markup).toContain('class="golf-map__tree-layer"');
+    expect(markup).toContain(
+      '<g class="golf-map__tree-layer" fill="currentColor">',
+    );
     expect(markup.match(/class="golf-map__tree"/g)).toHaveLength(2);
+    expect(
+      markup.match(
+        /<path d="M 0 -9 L 7 3 H 3 L 8 9 H -8 L -3 3 H -7 Z" fill="currentColor"><\/path>/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      markup.match(
+        /<path d="M -1.5 9 V 13 H 1.5 V 9 Z" fill="currentColor"><\/path>/g,
+      ),
+    ).toHaveLength(2);
     expect(markup).toContain('class="golf-map__slope-layer"');
     expect(markup.match(/class="golf-map__slope"/g)).toHaveLength(8);
     expect(markup).toContain('class="golf-map__marker golf-map__marker--tee"');
@@ -401,21 +498,64 @@ describe("GolfMap", () => {
     expect(markup).not.toContain("iconify");
   });
 
-  it("uses stable sanitized explicit IDs without collisions between maps", () => {
+  it("preserves safe explicit IDs exactly without collisions between maps", () => {
     const first = renderToStaticMarkup(
-      createElement(GolfMap, { hole: fixtureHole(), id: "front nine / 7" }),
+      createElement(GolfMap, { hole: fixtureHole(), id: "Front_9-7" }),
     );
     const second = renderToStaticMarkup(
       createElement(GolfMap, { hole: fixtureHole(), id: "back-nine-7" }),
     );
 
     expect(first).toContain(
-      'aria-labelledby="front-nine-7-title front-nine-7-description"',
+      'aria-labelledby="Front_9-7-title" aria-describedby="Front_9-7-description"',
     );
     expect(second).toContain(
-      'aria-labelledby="back-nine-7-title back-nine-7-description"',
+      'aria-labelledby="back-nine-7-title" aria-describedby="back-nine-7-description"',
     );
     expect(first).not.toContain("back-nine-7");
-    expect(second).not.toContain("front-nine-7");
+    expect(second).not.toContain("Front_9-7");
+  });
+
+  it.each(["front nine / 7", "---", "7th-hole", "front.hole"])(
+    "rejects unsafe explicit ID %s",
+    (id) => {
+      expect(() =>
+        renderToStaticMarkup(createElement(GolfMap, { hole: fixtureHole(), id })),
+      ).toThrow(RangeError);
+      expect(() =>
+        renderToStaticMarkup(createElement(GolfMap, { hole: fixtureHole(), id })),
+      ).toThrow(
+        "Golf map id must start with a letter and contain only letters, numbers, underscores, or hyphens.",
+      );
+    },
+  );
+
+  it("gives fallback maps distinct title and description IDs in the same tree", () => {
+    const markup = renderToStaticMarkup(
+      createElement(
+        "div",
+        null,
+        createElement(GolfMap, { hole: fixtureHole() }),
+        createElement(GolfMap, { hole: fixtureHole() }),
+      ),
+    );
+    const titleIds = Array.from(
+      markup.matchAll(/<title id="([^"]+)">/g),
+      (match) => match[1],
+    );
+    const descriptionIds = Array.from(
+      markup.matchAll(/<desc id="([^"]+)">/g),
+      (match) => match[1],
+    );
+
+    expect(titleIds).toHaveLength(2);
+    expect(descriptionIds).toHaveLength(2);
+    expect(new Set(titleIds)).toHaveProperty("size", 2);
+    expect(new Set(descriptionIds)).toHaveProperty("size", 2);
+    for (const [index, titleId] of titleIds.entries()) {
+      expect(markup).toContain(
+        `aria-labelledby="${titleId}" aria-describedby="${descriptionIds[index]}"`,
+      );
+    }
   });
 });
