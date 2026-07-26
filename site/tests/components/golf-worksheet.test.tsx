@@ -162,6 +162,62 @@ describe("GolfWorksheet", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
+  it("rejects sparse course holes before allocating page and SVG IDs", () => {
+    const course = fixtureCourse();
+    const sparseHoles = Array<GolfHole>(course.holeCount);
+    const malformed = { ...course, holes: sparseHoles };
+
+    expect(() =>
+      render(
+        <GolfWorksheet
+          course={malformed}
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+        />,
+      ),
+    ).toThrow("Golf course holes must be a dense array.");
+  });
+
+  it("rejects non-sequential hole numbers before allocating duplicate IDs", () => {
+    const course = fixtureCourse();
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 1 ? { ...hole, holeNumber: 1 } : hole,
+      ),
+    };
+
+    expect(() =>
+      render(
+        <GolfWorksheet
+          course={malformed}
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+        />,
+      ),
+    ).toThrow("Golf course hole 2 must have holeNumber 2.");
+  });
+
+  it("rejects a hole whose par differs from the course identity", () => {
+    const course = fixtureCourse();
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 0 ? { ...hole, par: 5 as const } : hole,
+      ),
+    };
+
+    expect(() =>
+      render(
+        <GolfWorksheet
+          course={malformed}
+          includeAnswerKey={false}
+          onNewWorksheet={() => undefined}
+        />,
+      ),
+    ).toThrow("Golf course hole 1 par must match course par.");
+  });
+
   it("defines responsive, accessible Golf paper and reduced-motion styles", () => {
     const css = readFileSync("app/globals.css", "utf8");
 
@@ -193,6 +249,14 @@ describe("GolfWorksheet", () => {
       expect(css).not.toMatch(
         new RegExp(
           String.raw`(?:^|\n)\.golf-map__terrain--${terrain}\s*\{[^}]*fill:`,
+          "i",
+        ),
+      );
+    }
+    for (const terrain of ["fairway", "sand", "water"]) {
+      expect(css).toMatch(
+        new RegExp(
+          String.raw`\.golf-map__${terrain}-pattern-fill\s*\{[^}]*fill:\s*#[0-9a-f]{6}`,
           "i",
         ),
       );

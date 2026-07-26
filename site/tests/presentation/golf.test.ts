@@ -17,7 +17,9 @@ import {
   buildGolfHolePresentation,
   buildGolfRoutePresentation,
 } from "../../lib/presentation/golf";
+import { enumerateSpeedGolfStrokes } from "../../lib/puzzles/golf/rules";
 import type {
+  GolfCoordinate,
   GolfHole,
   GolfStroke,
 } from "../../lib/puzzles/golf/types";
@@ -87,6 +89,34 @@ function fixtureHole(): GolfHole {
       },
     ],
   };
+}
+
+function routeHole(overrides: Partial<GolfHole> = {}): GolfHole {
+  return {
+    width: 7,
+    height: 1,
+    tee: { column: 0, row: 0 },
+    hole: { column: 6, row: 0 },
+    terrainPatches: [],
+    trees: [],
+    slopes: [],
+    par: 3,
+    holeNumber: 1,
+    solution: [],
+    ...overrides,
+  };
+}
+
+function legalStroke(
+  hole: GolfHole,
+  from: GolfCoordinate,
+  predicate: (stroke: GolfStroke) => boolean,
+): GolfStroke {
+  const stroke = enumerateSpeedGolfStrokes(hole, from).find(predicate);
+  if (stroke === undefined) {
+    throw new Error("Test setup did not produce the expected legal Golf stroke.");
+  }
+  return stroke;
 }
 
 describe("buildGolfHolePresentation", () => {
@@ -247,21 +277,19 @@ describe("buildGolfHolePresentation", () => {
     );
   });
 
-  it("derives optional route segments and number positions without mutating strokes", () => {
-    const hole = fixtureHole();
-    const route = deepFreeze([
-      hole.solution[0],
-      {
-        club: "iron",
-        direction: "E",
-        requestedDistance: 3,
-        requestedLanding: { column: 9, row: 3 },
-        resolvedLanding: { column: 9, row: 3 },
-        slopeRoll: null,
-        overshoot: false,
-        completesHole: true,
-      },
-    ] satisfies readonly GolfStroke[]);
+  it("derives continuous route segments and anchors numbers at resolved landings", () => {
+    const hole = routeHole();
+    const first = legalStroke(
+      hole,
+      hole.tee,
+      (stroke) => stroke.club === "iron" && stroke.direction === "E",
+    );
+    const second = legalStroke(
+      hole,
+      first.resolvedLanding,
+      (stroke) => stroke.club === "iron" && stroke.direction === "E",
+    );
+    const route = deepFreeze([first, second]);
     const snapshot = JSON.stringify(route);
 
     const presentation = buildGolfHolePresentation(hole, route);
@@ -272,69 +300,200 @@ describe("buildGolfHolePresentation", () => {
         strokeNumber: 1,
         start: presentation.tee,
         requested: expect.objectContaining({
-          coordinateLabel: "G4",
+          coordinateLabel: "D1",
         }),
         end: expect.objectContaining({
-          coordinateLabel: "G4",
-          x: GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP,
+          coordinateLabel: "D1",
+          x: GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP,
           y: GOLF_GRID_MARGIN,
         }),
         points: [
           presentation.tee,
-          expect.objectContaining({ coordinateLabel: "G4" }),
+          expect.objectContaining({ coordinateLabel: "D1" }),
         ],
         numberX: GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP,
-        numberY: GOLF_GRID_MARGIN + 1.5 * GOLF_GRID_STEP,
+        numberY: GOLF_GRID_MARGIN,
       },
       {
         key: "route-segment-2",
         strokeNumber: 2,
-        start: expect.objectContaining({ coordinateLabel: "G4" }),
-        requested: expect.objectContaining({ coordinateLabel: "J4" }),
-        end: expect.objectContaining({ coordinateLabel: "J4" }),
+        start: expect.objectContaining({ coordinateLabel: "D1" }),
+        requested: expect.objectContaining({ coordinateLabel: "G1" }),
+        end: expect.objectContaining({ coordinateLabel: "G1" }),
         points: [
-          expect.objectContaining({ coordinateLabel: "G4" }),
-          expect.objectContaining({ coordinateLabel: "J4" }),
+          expect.objectContaining({ coordinateLabel: "D1" }),
+          expect.objectContaining({ coordinateLabel: "G1" }),
         ],
-        numberX: GOLF_GRID_MARGIN + 7.5 * GOLF_GRID_STEP,
+        numberX: GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP,
         numberY: GOLF_GRID_MARGIN,
       },
     ]);
     expect(JSON.stringify(route)).toBe(snapshot);
   });
 
-  it("keeps requested and resolved route points for slope rolls and overshoots", () => {
-    const hole = fixtureHole();
-    const route = [
-      {
-        club: "driver",
-        direction: "E",
-        requestedDistance: 6,
-        requestedLanding: { column: 6, row: 2 },
-        resolvedLanding: { column: 7, row: 2 },
-        slopeRoll: "E",
-        overshoot: true,
-        completesHole: false,
-      },
-    ] as const satisfies readonly GolfStroke[];
+  it("renders a valid slope bend through the requested point to the forced landing", () => {
+    const hole = routeHole({
+      width: 5,
+      height: 3,
+      hole: { column: 4, row: 2 },
+      slopes: [{ position: { column: 1, row: 0 }, direction: "N" }],
+    });
+    const stroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "putter" && candidate.direction === "E",
+    );
 
-    const [segment] = buildGolfHolePresentation(hole, route).routeSegments;
+    const [segment] = buildGolfHolePresentation(hole, [stroke]).routeSegments;
 
-    expect(segment.requested.coordinateLabel).toBe("G3");
-    expect(segment.end.coordinateLabel).toBe("H3");
+    expect(segment.requested.coordinateLabel).toBe("B1");
+    expect(segment.end.coordinateLabel).toBe("B2");
     expect(segment.points.map((point) => point.coordinateLabel)).toEqual([
       "A1",
-      "G3",
-      "H3",
+      "B1",
+      "B2",
     ]);
-    expect(segment.numberX).toBe(
-      (GOLF_GRID_MARGIN + (GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP)) / 2,
-    );
+    expect(segment.numberX).toBe(GOLF_GRID_MARGIN + GOLF_GRID_STEP);
     expect(segment.numberY).toBe(
-      (GOLF_GRID_MARGIN + 3 * GOLF_GRID_STEP +
-        (GOLF_GRID_MARGIN + GOLF_GRID_STEP)) /
-        2,
+      GOLF_GRID_MARGIN + GOLF_GRID_STEP,
     );
+  });
+
+  it("draws a direct edge overshoot without a fake return leg", () => {
+    const hole = routeHole({
+      tee: { column: 4, row: 0 },
+      hole: { column: 6, row: 0 },
+    });
+    const stroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "iron" && candidate.direction === "E",
+    );
+
+    const [segment] = buildGolfHolePresentation(hole, [stroke]).routeSegments;
+
+    expect(stroke).toMatchObject({
+      requestedLanding: { column: 7, row: 0 },
+      resolvedLanding: { column: 6, row: 0 },
+      slopeRoll: null,
+      overshoot: true,
+      completesHole: true,
+    });
+    expect(segment.points.map((point) => point.coordinateLabel)).toEqual([
+      "E1",
+      "H1",
+    ]);
+    expect(segment.end.coordinateLabel).toBe("G1");
+    expect(segment.numberX).toBe(GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP);
+    expect(segment.numberY).toBe(GOLF_GRID_MARGIN);
+  });
+
+  it("renders a valid direct overshoot beyond the negative grid edge", () => {
+    const hole = routeHole({
+      width: 3,
+      tee: { column: 2, row: 0 },
+      hole: { column: 0, row: 0 },
+    });
+    const stroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "iron" && candidate.direction === "W",
+    );
+
+    const [segment] = buildGolfHolePresentation(hole, [stroke]).routeSegments;
+
+    expect(stroke.requestedLanding).toEqual({ column: -1, row: 0 });
+    expect(segment.requested.coordinateLabel).toBe("one space beyond A1");
+    expect(segment.points).toHaveLength(2);
+    expect(segment.end.coordinateLabel).toBe("A1");
+    expect(segment.numberX).toBe(GOLF_GRID_MARGIN);
+  });
+
+  it("rejects routes longer than par before processing their geometry", () => {
+    const hole = routeHole();
+    const stroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "iron" && candidate.direction === "E",
+    );
+
+    expect(() =>
+      buildGolfHolePresentation(
+        hole,
+        Array.from({ length: hole.par + 1 }, () => stroke),
+      ),
+    ).toThrow("Golf route cannot exceed hole par (3 strokes).");
+  });
+
+  it("rejects huge route coordinates before mapping SVG geometry", () => {
+    const hole = routeHole();
+    const stroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "iron" && candidate.direction === "E",
+    );
+
+    expect(() =>
+      buildGolfHolePresentation(hole, [
+        {
+          ...stroke,
+          resolvedLanding: {
+            column: Number.MAX_SAFE_INTEGER,
+            row: 0,
+          },
+        },
+      ]),
+    ).toThrow("Golf route stroke 1 resolved landing must be inside the grid.");
+    expect(() =>
+      buildGolfHolePresentation(hole, [
+        {
+          ...stroke,
+          requestedLanding: {
+            column: Number.MAX_SAFE_INTEGER,
+            row: 0,
+          },
+        },
+      ]),
+    ).toThrow("Golf route stroke 1 is not legal from A1.");
+  });
+
+  it("rejects discontinuous route strokes against each resolved start", () => {
+    const hole = routeHole();
+    const first = legalStroke(
+      hole,
+      hole.tee,
+      (stroke) => stroke.club === "iron" && stroke.direction === "E",
+    );
+
+    expect(() =>
+      buildGolfHolePresentation(hole, [first, first]),
+    ).toThrow("Golf route stroke 2 is not legal from D1.");
+  });
+
+  it("rejects fabricated slope-plus-overshoot metadata that core play cannot produce", () => {
+    const hole = routeHole({
+      width: 5,
+      height: 3,
+      hole: { column: 4, row: 2 },
+      slopes: [{ position: { column: 1, row: 0 }, direction: "N" }],
+    });
+    const slopeStroke = legalStroke(
+      hole,
+      hole.tee,
+      (candidate) =>
+        candidate.club === "putter" && candidate.direction === "E",
+    );
+
+    expect(() =>
+      buildGolfHolePresentation(hole, [
+        { ...slopeStroke, overshoot: true },
+      ]),
+    ).toThrow("Golf route stroke 1 is not legal from A1.");
   });
 
   it("keeps deliberately shuffled patch draw order while using terrain precedence", () => {
@@ -720,6 +879,32 @@ describe("GolfMap", () => {
     );
     expect(markup).not.toMatch(/(?:href|src)=/);
     expect(markup).not.toContain("iconify");
+  });
+
+  it("gives every non-rough pattern an opaque background before its texture", () => {
+    const markup = renderToStaticMarkup(
+      createElement(GolfMap, { hole: fixtureHole(), id: "overlap-hole" }),
+    );
+
+    for (const terrain of ["fairway", "sand", "water"] as const) {
+      const pattern = markup.match(
+        new RegExp(
+          `<pattern id="overlap-hole-${terrain}-pattern"[^>]*>([\\s\\S]*?)</pattern>`,
+        ),
+      )?.[1];
+
+      expect(pattern).toBeDefined();
+      expect(pattern).toContain(
+        `class="golf-map__${terrain}-pattern-fill"`,
+      );
+      expect(pattern!.indexOf(`golf-map__${terrain}-pattern-fill`)).toBeLessThan(
+        terrain === "sand"
+          ? pattern!.indexOf("golf-map__sand-hatch")
+          : terrain === "water"
+            ? pattern!.indexOf("golf-map__water-wave")
+            : pattern!.length,
+      );
+    }
   });
 
   it("prefixes every local reference so nine maps have no SVG ID collisions", () => {

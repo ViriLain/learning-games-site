@@ -1,7 +1,12 @@
 import {
   formatGolfCoordinate,
+  sameCoordinate,
   terrainAt,
 } from "../puzzles/golf/terrain";
+import {
+  enumerateSpeedGolfStrokes,
+  GOLF_DIRECTIONS,
+} from "../puzzles/golf/rules";
 import type {
   GolfClub,
   GolfCoordinate,
@@ -15,17 +20,6 @@ export const GOLF_GRID_MARGIN = 24;
 export const GOLF_GRID_STEP = 32;
 /** Hard cap for presentation work; generated Golf holes currently stay at or below 425. */
 export const GOLF_MAX_GRID_POINTS = 10_000;
-
-const GOLF_DIRECTIONS = [
-  "N",
-  "NE",
-  "E",
-  "SE",
-  "S",
-  "SW",
-  "W",
-  "NW",
-] as const;
 
 const GOLF_CLUBS = ["driver", "iron", "putter"] as const;
 
@@ -200,7 +194,7 @@ export function buildGolfHolePresentation(
     hole.width,
     hole.height,
   );
-  const routeSegments = buildRouteSegments(hole.height, tee, route);
+  const routeSegments = buildRouteSegments(hole, tee, route);
 
   return {
     width: hole.width,
@@ -243,8 +237,8 @@ export function buildGolfRoutePresentation(
     const strokeNumber = index + 1;
     const requestedLanding = copyCoordinate(stroke.requestedLanding);
     const resolvedLanding = copyCoordinate(stroke.resolvedLanding);
-    const requestedLandingLabel = formatGolfCoordinate(requestedLanding);
-    const resolvedLandingLabel = formatGolfCoordinate(resolvedLanding);
+    const requestedLandingLabel = formatRouteCoordinate(requestedLanding);
+    const resolvedLandingLabel = formatRouteCoordinate(resolvedLanding);
     const requestedDistanceLabel = countLabel(
       stroke.requestedDistance,
       "space",
@@ -365,7 +359,7 @@ function validateStroke(stroke: GolfStroke, index: number): void {
       `Golf stroke ${index} requested distance cannot be negative.`,
     );
   }
-  requireNonNegativeCoordinate(
+  requireCoordinate(
     stroke.requestedLanding,
     `Golf stroke ${index} requested landing`,
   );
@@ -450,26 +444,57 @@ function sparseIndices(pointCount: number): readonly number[] {
 }
 
 function buildRouteSegments(
-  gridHeight: number,
+  hole: GolfHole,
   tee: GolfPointPresentation,
   route: readonly GolfStroke[],
 ): readonly GolfRouteSegmentPresentation[] {
+  if (!Array.isArray(route)) {
+    throw new TypeError("Golf route must be an array.");
+  }
+  if (route.length > hole.par) {
+    throw new RangeError(
+      `Golf route cannot exceed hole par (${hole.par} strokes).`,
+    );
+  }
+
   const strokes = buildGolfRoutePresentation(route);
   let start = tee;
+  let startCoordinate = hole.tee;
 
   return strokes.map((stroke) => {
-    const requested = keyedPoint(
-      `route-requested-${stroke.strokeNumber}`,
-      gridHeight,
-      stroke.requestedLanding,
+    requirePointInBounds(
+      hole,
+      stroke.resolvedLanding,
+      `Golf route stroke ${stroke.strokeNumber} resolved landing`,
     );
-    const end = keyedPoint(
+    const legalStroke = enumerateSpeedGolfStrokes(hole, startCoordinate).find(
+      (candidate) =>
+        strokesMatch(candidate, route[stroke.strokeNumber - 1]),
+    );
+    if (legalStroke === undefined) {
+      throw new RangeError(
+        `Golf route stroke ${stroke.strokeNumber} is not legal from ${formatGolfCoordinate(
+          startCoordinate,
+        )}.`,
+      );
+    }
+
+    const requested = keyedRoutePoint(
+      `route-requested-${stroke.strokeNumber}`,
+      hole.height,
+      stroke.requestedLanding,
+      stroke.requestedLanding.column < 0 ||
+        stroke.requestedLanding.row < 0
+        ? `one space beyond ${formatGolfCoordinate(hole.hole)}`
+        : undefined,
+    );
+    const end = keyedRoutePoint(
       `route-end-${stroke.strokeNumber}`,
-      gridHeight,
+      hole.height,
       stroke.resolvedLanding,
     );
     const points = [start, requested];
-    if (requested.x !== end.x || requested.y !== end.y) {
+    if (stroke.slopeRoll !== null) {
       points.push(end);
     }
     const segment = {
@@ -479,12 +504,52 @@ function buildRouteSegments(
       requested,
       end,
       points,
-      numberX: (start.x + requested.x) / 2,
-      numberY: (start.y + requested.y) / 2,
+      numberX: end.x,
+      numberY: end.y,
     };
     start = end;
+    startCoordinate = legalStroke.resolvedLanding;
     return segment;
   });
+}
+
+function strokesMatch(first: GolfStroke, second: GolfStroke): boolean {
+  return (
+    first.club === second.club &&
+    first.direction === second.direction &&
+    first.requestedDistance === second.requestedDistance &&
+    sameCoordinate(first.requestedLanding, second.requestedLanding) &&
+    sameCoordinate(first.resolvedLanding, second.resolvedLanding) &&
+    first.slopeRoll === second.slopeRoll &&
+    first.overshoot === second.overshoot &&
+    first.completesHole === second.completesHole
+  );
+}
+
+function keyedRoutePoint(
+  keyPrefix: string,
+  gridHeight: number,
+  coordinate: GolfCoordinate,
+  coordinateLabel = formatRouteCoordinate(coordinate),
+): GolfPointPresentation {
+  return {
+    key: `${keyPrefix}-${coordinateLabel}`,
+    coordinateLabel,
+    x: gridCoordinate(coordinate.column),
+    y: gridCoordinate(gridHeight - 1 - coordinate.row),
+  };
+}
+
+function formatRouteCoordinate(coordinate: GolfCoordinate): string {
+  if (
+    coordinate.column < 0 ||
+    coordinate.row < 0 ||
+    coordinate.column === Number.MAX_SAFE_INTEGER ||
+    coordinate.row === Number.MAX_SAFE_INTEGER
+  ) {
+    return `off-grid (${coordinate.column}, ${coordinate.row})`;
+  }
+  return formatGolfCoordinate(coordinate);
 }
 
 function copyCoordinate(coordinate: GolfCoordinate): GolfCoordinate {
@@ -565,14 +630,21 @@ function requireNonNegativeCoordinate(
   coordinate: GolfCoordinate,
   name: string,
 ): void {
+  requireCoordinate(coordinate, name);
+  if (coordinate.column < 0 || coordinate.row < 0) {
+    throw new RangeError(`${name} must be non-negative.`);
+  }
+}
+
+function requireCoordinate(
+  coordinate: GolfCoordinate,
+  name: string,
+): void {
   if (coordinate === null || typeof coordinate !== "object") {
     throw new TypeError(`${name} must be a coordinate.`);
   }
   requireSafeInteger(coordinate.column, `${name} column`);
   requireSafeInteger(coordinate.row, `${name} row`);
-  if (coordinate.column < 0 || coordinate.row < 0) {
-    throw new RangeError(`${name} must be non-negative.`);
-  }
 }
 
 function requireDenseArray(value: readonly unknown[], name: string): void {

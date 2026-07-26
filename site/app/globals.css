@@ -1145,10 +1145,18 @@ select {
   fill: #bcd9aa;
 }
 
+.golf-map__sand-pattern-fill {
+  fill: #f3d786;
+}
+
 .golf-map__sand-hatch {
   fill: none;
   stroke: #765c27;
   stroke-width: 1.2px;
+}
+
+.golf-map__water-pattern-fill {
+  fill: #a3d2e8;
 }
 
 .golf-map__water-wave {

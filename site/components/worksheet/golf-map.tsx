@@ -253,6 +253,11 @@ export function GolfTerrainPatternDefinitions({
         patternTransform="rotate(0)"
         data-terrain="sand"
       >
+        <rect
+          className="golf-map__sand-pattern-fill"
+          width="10"
+          height="10"
+        />
         <path className="golf-map__sand-hatch" d="M -2 10 L 10 -2 M 2 12 L 12 2" />
       </pattern>
       <pattern
@@ -262,6 +267,11 @@ export function GolfTerrainPatternDefinitions({
         patternUnits="userSpaceOnUse"
         data-terrain="water"
       >
+        <rect
+          className="golf-map__water-pattern-fill"
+          width="16"
+          height="10"
+        />
         <path
           className="golf-map__water-wave"
           d="M 0 4 Q 4 1 8 4 T 16 4 M 0 9 Q 4 6 8 9 T 16 9"

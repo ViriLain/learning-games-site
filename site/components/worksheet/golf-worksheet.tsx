@@ -19,11 +19,7 @@ export function GolfWorksheet({
   includeAnswerKey,
   onNewWorksheet,
 }: GolfWorksheetProps) {
-  if (course.holes.length !== course.holeCount) {
-    throw new RangeError(
-      "A Golf course must contain the number of holes in its identity.",
-    );
-  }
+  validateCourseHoles(course);
 
   const holeLabel = course.holeCount === 1 ? "hole" : "holes";
 
@@ -98,4 +94,33 @@ export function GolfWorksheet({
       </section>
     </section>
   );
+}
+
+function validateCourseHoles(course: GolfCourse): void {
+  if (!Array.isArray(course.holes)) {
+    throw new TypeError("Golf course holes must be an array.");
+  }
+  if (course.holes.length !== course.holeCount) {
+    throw new RangeError(
+      "A Golf course must contain the number of holes in its identity.",
+    );
+  }
+
+  for (let index = 0; index < course.holes.length; index += 1) {
+    if (!(index in course.holes)) {
+      throw new TypeError("Golf course holes must be a dense array.");
+    }
+    const hole = course.holes[index];
+    const expectedHoleNumber = index + 1;
+    if (hole.holeNumber !== expectedHoleNumber) {
+      throw new RangeError(
+        `Golf course hole ${expectedHoleNumber} must have holeNumber ${expectedHoleNumber}.`,
+      );
+    }
+    if (hole.par !== course.par) {
+      throw new RangeError(
+        `Golf course hole ${expectedHoleNumber} par must match course par.`,
+      );
+    }
+  }
 }
