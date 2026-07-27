@@ -585,10 +585,9 @@ describe("GolfWorksheet", () => {
         name: `Hole ${holeNumber}, Par 4`,
       });
       expect(map).toHaveClass("golf-map--compact");
-      expect(map).toHaveAttribute(
-        "aria-labelledby",
-        `golf-answer-hole-${holeNumber}-map-title`,
-      );
+      const mapTitleId = map.getAttribute("aria-labelledby");
+      expect(mapTitleId).not.toBeNull();
+      expect(page.querySelector(`[id="${mapTitleId}"]`)).not.toBeNull();
       const routeSegments = map.querySelectorAll(".golf-map__route-segment");
       expect(routeSegments).toHaveLength(course.par);
       expect(
@@ -617,6 +616,64 @@ describe("GolfWorksheet", () => {
       expect(strokes[3]).toHaveTextContent("Club: putter");
       expect(strokes[3]).toHaveTextContent("Final coordinate: K2");
     });
+  });
+
+  it("isolates every answer-page, heading, and SVG reference across instances", () => {
+    const course = fixtureCourse(1);
+    const { container } = render(
+      <>
+        <GolfAnswerKey course={course} visible />
+        <GolfAnswerKey course={course} visible />
+      </>,
+    );
+    const answerKeys = Array.from(
+      container.querySelectorAll<HTMLElement>(".golf-answer-key"),
+    );
+    const ids = Array.from(
+      container.querySelectorAll<HTMLElement>("[id]"),
+      (element) => element.id,
+    );
+
+    expect(answerKeys).toHaveLength(2);
+    expect(new Set(ids)).toHaveProperty("size", ids.length);
+
+    for (const answerKey of answerKeys) {
+      const page = answerKey.querySelector<HTMLElement>(".golf-answer-page");
+      const localIds = new Set(
+        Array.from(
+          answerKey.querySelectorAll<HTMLElement>("[id]"),
+          (element) => element.id,
+        ),
+      );
+      const ariaReferences = Array.from(
+        answerKey.querySelectorAll<HTMLElement>(
+          "[aria-labelledby], [aria-describedby]",
+        ),
+      ).flatMap((element) =>
+        [
+          element.getAttribute("aria-labelledby"),
+          element.getAttribute("aria-describedby"),
+        ].flatMap((value) => value?.split(/\s+/).filter(Boolean) ?? []),
+      );
+      const urlReferences = Array.from(
+        answerKey.querySelectorAll<Element>("*"),
+      ).flatMap((element) =>
+        Array.from(element.attributes).flatMap(({ value }) =>
+          Array.from(value.matchAll(/url\(#([^)]+)\)/g), (match) => match[1]),
+        ),
+      );
+
+      expect(page).toHaveAttribute("data-print-page", "golf-answer-1");
+      expect(localIds.size).toBeGreaterThan(0);
+      for (const id of localIds) {
+        expect(id).toMatch(/^[A-Za-z][A-Za-z0-9_-]*$/);
+      }
+      expect(ariaReferences.length).toBeGreaterThan(0);
+      expect(urlReferences.length).toBeGreaterThan(0);
+      for (const reference of [...ariaReferences, ...urlReferences]) {
+        expect(localIds).toContain(reference);
+      }
+    }
   });
 
   it("validates direct Golf answer-key course data before rendering pages", () => {

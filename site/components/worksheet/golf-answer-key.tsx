@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import {
   buildGolfHolePresentation,
   buildGolfRoutePresentation,
@@ -14,6 +16,8 @@ interface GolfAnswerKeyProps {
 }
 
 export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
+  const instanceId = buildAnswerKeyInstanceId(useId());
+
   validateGolfCourseHoles(course);
   const answers = course.holes.map((hole) => {
     if (!Array.isArray(hole.solution)) {
@@ -49,15 +53,15 @@ export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
     <AnswerKey className="golf-answer-key" visible={visible}>
       {answers.map(({ hole, strokes }) => (
         <article
-          aria-labelledby={`golf-answer-hole-${hole.holeNumber}-title`}
+          aria-labelledby={`${instanceId}-hole-${hole.holeNumber}-title`}
           className="answer-puzzle golf-answer-page"
           data-print-page={`golf-answer-${hole.holeNumber}`}
-          id={`golf-answer-page-${hole.holeNumber}`}
+          id={`${instanceId}-page-${hole.holeNumber}`}
           key={hole.holeNumber}
         >
           <header className="golf-answer-page__heading">
             <p className="eyebrow">One shortest Speed Golf route</p>
-            <h3 id={`golf-answer-hole-${hole.holeNumber}-title`}>
+            <h3 id={`${instanceId}-hole-${hole.holeNumber}-title`}>
               Hole {hole.holeNumber} · Par {hole.par}
             </h3>
             <p>
@@ -83,7 +87,7 @@ export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
           <GolfMap
             compact
             hole={hole}
-            id={`golf-answer-hole-${hole.holeNumber}-map`}
+            id={`${instanceId}-hole-${hole.holeNumber}-map`}
             route={hole.solution}
           />
 
@@ -111,4 +115,11 @@ export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
       ))}
     </AnswerKey>
   );
+}
+
+function buildAnswerKeyInstanceId(generatedId: string): string {
+  const sanitized = generatedId
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `golf-answer-key-${sanitized === "" ? "generated" : sanitized}`;
 }
