@@ -1035,8 +1035,251 @@ select {
   letter-spacing: 0.01em;
 }
 
-.golf-hole-page {
+.golf-print-page,
+.golf-answer-page {
+  box-sizing: border-box;
   width: min(7.25in, 100%);
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 28px);
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.24);
+}
+
+.golf-rules-page,
+.golf-scorecard-page {
+  display: grid;
+  gap: 18px;
+}
+
+.golf-rules-page__heading h2,
+.golf-scorecard-page__heading h2 {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  line-height: 1.05;
+}
+
+.golf-rules-page__heading > p:not(.eyebrow) {
+  margin: 6px 0 0;
+  font-weight: 900;
+}
+
+.golf-rules-page__identity,
+.golf-scorecard-page__identity,
+.golf-answer-page__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 10px 0 0;
+  font-size: 0.76rem;
+}
+
+.golf-rules-page__identity div,
+.golf-scorecard-page__identity div,
+.golf-answer-page__identity div {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+
+.golf-rules-page__identity dt,
+.golf-scorecard-page__identity dt,
+.golf-answer-page__identity dt {
+  font-weight: 900;
+}
+
+.golf-rules-page__identity dd,
+.golf-scorecard-page__identity dd,
+.golf-answer-page__identity dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.golf-rules-shared h3,
+.golf-rules-mode h3 {
+  margin: 0 0 8px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.05rem;
+}
+
+.golf-rules-shared ul,
+.golf-rules-mode ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.79rem;
+  line-height: 1.38;
+}
+
+.golf-rules-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.golf-rules-mode {
+  min-width: 0;
+  padding: 14px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.golf-rules-page__answer-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.golf-terrain-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.golf-terrain-legend__item {
+  min-width: 0;
+  padding: 9px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.golf-terrain-legend__item dt {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.golf-terrain-legend__item dd {
+  margin: 5px 0 0;
+  font-size: 0.67rem;
+  line-height: 1.3;
+}
+
+.golf-terrain-legend__symbol {
+  display: block;
+  width: 48px;
+  height: 36px;
+  overflow: visible;
+}
+
+.golf-scorecard-page {
+  overflow-x: auto;
+}
+
+.golf-scorecard {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  background: var(--paper-bright);
+  font-size: 0.73rem;
+}
+
+.golf-scorecard th,
+.golf-scorecard td {
+  padding: 8px 6px;
+  border: 2px solid var(--ink);
+  text-align: center;
+}
+
+.golf-scorecard th {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+}
+
+.golf-scorecard__write-field {
+  min-width: 76px;
+}
+
+.golf-scorecard__mulligans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.golf-scorecard__mulligans p {
+  margin: 0;
+  font-weight: 900;
+}
+
+.golf-scorecard__mulligans ol {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.golf-scorecard__mulligans li {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.golf-answer-key .answer-key__grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 48px);
+}
+
+.golf-answer-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  background: var(--paper-bright);
+}
+
+.golf-answer-page__heading {
+  grid-column: 1 / -1;
+}
+
+.golf-answer-page__heading > p:not(.eyebrow) {
+  margin: 7px 0 0;
+  font-size: 0.8rem;
+}
+
+.golf-answer-page .golf-map--compact {
+  align-self: start;
+  max-width: 100%;
+}
+
+.golf-answer-page__strokes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.golf-answer-page__strokes li {
+  padding: 8px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font-size: 0.68rem;
+}
+
+.golf-answer-page__strokes h4 {
+  margin: 0 0 5px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.8rem;
+}
+
+.golf-answer-page__strokes p {
+  margin: 2px 0;
+}
+
+.golf-hole-page {
+  box-sizing: border-box;
+  width: min(7.25in, 100%);
+  min-width: 0;
   margin-inline: auto;
   padding: clamp(14px, 2.5vw, 24px);
   border: 3px solid var(--ink);
@@ -1494,6 +1737,32 @@ select {
     justify-content: flex-start;
   }
 
+  .golf-print-page,
+  .golf-answer-page,
+  .golf-hole-page {
+    width: 100%;
+    padding: 12px;
+    box-shadow: 3px 3px 0 rgb(34 33 31 / 0.2);
+  }
+
+  .golf-rules-modes,
+  .golf-answer-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .golf-terrain-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .golf-answer-page__heading {
+    grid-column: auto;
+  }
+
+  .golf-map {
+    max-width: 100%;
+    overflow: visible;
+  }
+
   .landing-main {
     padding-top: 16px;
   }
@@ -1564,6 +1833,31 @@ select {
 
   .choice-card {
     min-height: 80px;
+  }
+}
+
+@media (forced-colors: active) {
+  .golf-map__terrain-fill,
+  .golf-map__fairway-pattern-fill,
+  .golf-map__sand-pattern-fill,
+  .golf-map__water-pattern-fill {
+    fill: Canvas;
+  }
+
+  .golf-map__terrain-pattern,
+  .golf-map__sand-hatch,
+  .golf-map__water-wave {
+    stroke: CanvasText;
+  }
+
+  .golf-map__rough-texture-dot,
+  .golf-map__grid-dot {
+    fill: CanvasText;
+    opacity: 1;
+  }
+
+  .golf-map__slope-caret {
+    color: CanvasText;
   }
 }
 

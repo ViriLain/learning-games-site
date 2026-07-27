@@ -1018,6 +1018,64 @@ describe("GolfWorksheet", () => {
       /@media \(prefers-reduced-motion: reduce\)\s*{[\s\S]*?\.golf-map,[\s\S]*?animation:\s*none/,
     );
   });
+
+  it("defines scoped screen cards and Letter-safe monochrome Golf print pages", () => {
+    const screenCss = readFileSync("app/globals.css", "utf8");
+    const printCss = readFileSync("app/print.css", "utf8");
+
+    expect(screenCss).toMatch(
+      /\.golf-print-page,\s*\.golf-answer-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*min\(7\.25in,\s*100%\);[^}]*border:[^;}]+;[^}]*background:\s*var\(--paper-bright\)/,
+    );
+    expect(screenCss).toMatch(
+      /\.golf-rules-modes\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+    expect(screenCss).toMatch(
+      /\.golf-answer-page\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/,
+    );
+    expect(screenCss).toMatch(
+      /@media \(max-width:\s*700px\)\s*\{[\s\S]*?\.golf-rules-modes,\s*\.golf-answer-page\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    );
+    expect(screenCss).toMatch(
+      /@media \(max-width:\s*700px\)\s*\{[\s\S]*?\.golf-map\s*\{[^}]*max-width:\s*100%;[^}]*overflow:\s*visible/,
+    );
+    expect(screenCss).toMatch(
+      /@media \(forced-colors:\s*active\)\s*\{[\s\S]*?\.golf-map__sand-hatch,[\s\S]*?stroke:\s*CanvasText/,
+    );
+
+    expect(printCss).toMatch(
+      /\.worksheet-view:has\(> \.golf-rules-page\) > \.worksheet-heading,\s*\.worksheet-view:has\(> \.golf-rules-page\) > \.worksheet-controls\s*\{[^}]*display:\s*none\s*!important/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-print-page,\s*\.golf-hole-page,\s*\.golf-answer-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*7\.25in;[^}]*height:\s*10in;[^}]*break-inside:\s*avoid;[^}]*page-break-inside:\s*avoid/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-hole-page,\s*\.golf-scorecard-page,\s*\.golf-answer-key\s*\{[^}]*break-before:\s*page;[^}]*page-break-before:\s*always/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-answer-page \+ \.golf-answer-page\s*\{[^}]*break-before:\s*page;[^}]*page-break-before:\s*always/,
+    );
+    expect(printCss).not.toMatch(
+      /\.golf-(?:print-page|hole-page|scorecard-page|answer-page)[^{]*\{[^}]*(?:break-after:\s*page|page-break-after:\s*always)/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-rules-modes\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-answer-page \.golf-map--compact\s*\{[^}]*width:\s*auto;[^}]*max-width:[^;}]+;[^}]*max-height:[^;}]+;/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__terrain-pattern,\s*\.golf-terrain-swatch\s*\{[^}]*-webkit-print-color-adjust:\s*exact;[^}]*print-color-adjust:\s*exact;[^}]*forced-color-adjust:\s*none/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__grid-dot\s*\{[^}]*fill:\s*#000\s*!important;[^}]*opacity:\s*1/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-caret\s*\{[^}]*color:\s*#000\s*!important/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__sand-hatch,\s*\.golf-map__water-wave\s*\{[^}]*stroke:\s*#000\s*!important/,
+    );
+  });
 });
 
 function expectScorecardRejection(
