@@ -25,6 +25,7 @@ import type {
   GolfGenerationFailure,
   GolfHole,
   GolfPar,
+  GolfStroke,
 } from "../../lib/puzzles/golf/types";
 
 const IDENTITY = {
@@ -39,47 +40,42 @@ function fixtureHole(
   holeNumber: number,
   par: GolfPar = IDENTITY.par,
 ): GolfHole {
+  const holeColumn = 3 * par - 2;
+  const solution: GolfStroke[] = Array.from(
+    { length: par - 1 },
+    (_, index) => ({
+      club: "iron",
+      direction: "E",
+      requestedDistance: 3,
+      requestedLanding: { column: (index + 1) * 3, row: 1 },
+      resolvedLanding: { column: (index + 1) * 3, row: 1 },
+      slopeRoll: null,
+      overshoot: false,
+      completesHole: false,
+    }),
+  );
+  solution.push({
+    club: "putter",
+    direction: "E",
+    requestedDistance: 1,
+    requestedLanding: { column: holeColumn, row: 1 },
+    resolvedLanding: { column: holeColumn, row: 1 },
+    slopeRoll: null,
+    overshoot: false,
+    completesHole: true,
+  });
+
   return {
-    width: 10,
-    height: 4,
-    tee: { column: 0, row: 0 },
-    hole: { column: 9, row: 3 },
-    terrainPatches: [
-      {
-        terrain: "fairway",
-        center: { column: 4, row: 1 },
-        radiusColumns: 3,
-        radiusRows: 1,
-      },
-      {
-        terrain: "sand",
-        center: { column: 7, row: 2 },
-        radiusColumns: 1,
-        radiusRows: 1,
-      },
-      {
-        terrain: "water",
-        center: { column: 1, row: 2 },
-        radiusColumns: 1,
-        radiusRows: 1,
-      },
-    ],
-    trees: [{ column: 2, row: 1 }],
-    slopes: [{ position: { column: 6, row: 2 }, direction: "NE" }],
+    width: holeColumn + 1,
+    height: 3,
+    tee: { column: 0, row: 1 },
+    hole: { column: holeColumn, row: 1 },
+    terrainPatches: [],
+    trees: [],
+    slopes: [],
     par,
     holeNumber,
-    solution: [
-      {
-        club: "driver",
-        direction: "NE",
-        requestedDistance: 6,
-        requestedLanding: { column: 6, row: 3 },
-        resolvedLanding: { column: 6, row: 3 },
-        slopeRoll: null,
-        overshoot: false,
-        completesHole: false,
-      },
-    ],
+    solution,
   };
 }
 
@@ -191,8 +187,11 @@ describe("Golf generator flow", () => {
     expect(scorecard).toHaveClass("golf-print-page");
     expect(scorecard).toHaveAttribute("data-print-page", "golf-scorecard");
     expect(
-      screen.queryByRole("checkbox", { name: "Show answers on screen" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("checkbox", { name: "Show answers on screen" }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("region", { name: "Answer key", hidden: true }),
+    ).toHaveClass("answer-key--screen-hidden", "golf-answer-key");
   });
 
   it("announces the saved no-answer preference without exposing a premature answer control", async () => {

@@ -2,14 +2,23 @@ import type { ReactNode } from "react";
 
 interface AnswerKeyProps {
   readonly children: ReactNode;
+  readonly className?: string;
   readonly visible: boolean;
 }
 
-export function AnswerKey({ children, visible }: AnswerKeyProps) {
+export function AnswerKey({
+  children,
+  className,
+  visible,
+}: AnswerKeyProps) {
+  const classes = `answer-key${className ? ` ${className}` : ""}${
+    visible ? "" : " answer-key--screen-hidden"
+  }`;
+
   return (
     <section
       aria-label="Answer key"
-      className={`answer-key${visible ? "" : " answer-key--screen-hidden"}`}
+      className={classes}
     >
       <header className="answer-key__heading">
         <p className="eyebrow">For the grown-ups</p>

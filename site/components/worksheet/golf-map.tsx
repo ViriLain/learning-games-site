@@ -148,23 +148,6 @@ export function GolfMap({
         </g>
       </g>
 
-      {presentation.routeSegments.length > 0 ? (
-        <g className="golf-map__route-layer">
-          {presentation.routeSegments.map((segment) => (
-            <g className="golf-map__route-segment" key={segment.key}>
-              <polyline
-                points={segment.points
-                  .map((point) => `${point.x},${point.y}`)
-                  .join(" ")}
-              />
-              <text x={segment.numberX} y={segment.numberY}>
-                {segment.strokeNumber}
-              </text>
-            </g>
-          ))}
-        </g>
-      ) : null}
-
       <g className="golf-map__tree-layer">
         {presentation.trees.map((tree) => (
           <GolfTreeSymbol
@@ -201,6 +184,23 @@ export function GolfMap({
           size={presentation.markerSizes.hole}
         />
       </g>
+
+      {presentation.routeSegments.length > 0 ? (
+        <g className="golf-map__route-layer">
+          {presentation.routeSegments.map((segment) => (
+            <g className="golf-map__route-segment" key={segment.key}>
+              <polyline
+                points={segment.points
+                  .map((point) => `${point.x},${point.y}`)
+                  .join(" ")}
+              />
+              <text x={segment.numberX} y={segment.numberY}>
+                {segment.strokeNumber}
+              </text>
+            </g>
+          ))}
+        </g>
+      ) : null}
     </svg>
   );
 }

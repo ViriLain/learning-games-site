@@ -3,8 +3,10 @@
 import { readFileSync } from "node:fs";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GolfAnswerKey } from "../../components/worksheet/golf-answer-key";
 import { GolfRules } from "../../components/worksheet/golf-rules";
 import { GolfScorecard } from "../../components/worksheet/golf-scorecard";
 import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
@@ -12,39 +14,66 @@ import type {
   GolfCourse,
   GolfHole,
   GolfHoleCount,
+  GolfStroke,
 } from "../../lib/puzzles/golf/types";
+
+function legalParFourSolution(): readonly GolfStroke[] {
+  return [
+    {
+      club: "iron",
+      direction: "E",
+      requestedDistance: 3,
+      requestedLanding: { column: 3, row: 1 },
+      resolvedLanding: { column: 3, row: 1 },
+      slopeRoll: null,
+      overshoot: false,
+      completesHole: false,
+    },
+    {
+      club: "iron",
+      direction: "E",
+      requestedDistance: 3,
+      requestedLanding: { column: 6, row: 1 },
+      resolvedLanding: { column: 6, row: 1 },
+      slopeRoll: null,
+      overshoot: false,
+      completesHole: false,
+    },
+    {
+      club: "iron",
+      direction: "E",
+      requestedDistance: 3,
+      requestedLanding: { column: 9, row: 1 },
+      resolvedLanding: { column: 9, row: 1 },
+      slopeRoll: null,
+      overshoot: false,
+      completesHole: false,
+    },
+    {
+      club: "putter",
+      direction: "E",
+      requestedDistance: 1,
+      requestedLanding: { column: 10, row: 1 },
+      resolvedLanding: { column: 10, row: 1 },
+      slopeRoll: null,
+      overshoot: false,
+      completesHole: true,
+    },
+  ];
+}
 
 function fixtureHole(holeNumber: number): GolfHole {
   return {
-    width: 8,
-    height: 6,
-    tee: { column: 0, row: 0 },
-    hole: { column: 7, row: 5 },
-    terrainPatches: [
-      {
-        terrain: "fairway",
-        center: { column: 3, row: 2 },
-        radiusColumns: 3,
-        radiusRows: 1,
-      },
-      {
-        terrain: "sand",
-        center: { column: 5, row: 3 },
-        radiusColumns: 1,
-        radiusRows: 1,
-      },
-      {
-        terrain: "water",
-        center: { column: 1, row: 4 },
-        radiusColumns: 1,
-        radiusRows: 1,
-      },
-    ],
-    trees: [{ column: 2, row: 1 }],
-    slopes: [{ position: { column: 4, row: 3 }, direction: "NE" }],
+    width: 11,
+    height: 3,
+    tee: { column: 0, row: 1 },
+    hole: { column: 10, row: 1 },
+    terrainPatches: [],
+    trees: [],
+    slopes: [],
     par: 4,
     holeNumber,
-    solution: [],
+    solution: legalParFourSolution(),
   };
 }
 
@@ -404,7 +433,10 @@ describe("GolfWorksheet", () => {
         onNewWorksheet={() => undefined}
       />,
     );
-    const pages = screen.getAllByRole("article");
+    const holes = screen.getByRole("region", {
+      name: "Printable Golf holes",
+    });
+    const pages = within(holes).getAllByRole("article");
 
     expect(pages).toHaveLength(9);
     pages.forEach((page, index) => {
@@ -447,7 +479,10 @@ describe("GolfWorksheet", () => {
       />,
     );
 
-    for (const page of screen.getAllByRole("article")) {
+    const holes = screen.getByRole("region", {
+      name: "Printable Golf holes",
+    });
+    for (const page of within(holes).getAllByRole("article")) {
       expect(within(page).getByText("raw:seed/value")).toBeInTheDocument();
       expect(
         within(page).getByText("g1-p4-h9:raw:seed/value"),
@@ -455,26 +490,202 @@ describe("GolfWorksheet", () => {
     }
   });
 
-  it("forces the answer control off without retaining the developer placeholder", () => {
-    const onNewWorksheet = vi.fn();
+  it("omits the Golf answer key and reveal toggle when it was excluded", () => {
     const { container } = render(
       <GolfWorksheet
         course={fixtureCourse()}
-        includeAnswerKey
-        onNewWorksheet={onNewWorksheet}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
       />,
     );
 
     expect(container.querySelector(".worksheet-view")).toHaveAttribute(
       "data-answer-key-requested",
-      "true",
+      "false",
     );
+    expect(container.querySelector(".golf-answer-key")).not.toBeInTheDocument();
     expect(
-      screen.queryByText(
-        "Printable rules, scorecard, and Speed Golf route key arrive in Plan 3.",
-      ),
+      screen.queryByRole("checkbox", { name: "Show answers on screen" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("keeps the requested Golf answer key printable but screen-hidden until revealed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <GolfWorksheet
+        course={fixtureCourse(1)}
+        includeAnswerKey
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const answerKey = container.querySelector<HTMLElement>(".golf-answer-key");
+
+    expect(answerKey).not.toBeNull();
+    expect(answerKey).toHaveClass("answer-key", "answer-key--screen-hidden");
+    expect(answerKey).not.toHaveAttribute("aria-hidden");
+    expect(within(answerKey!).getByText("One shortest Speed Golf route")).toBeInTheDocument();
+
+    const toggle = screen.getByRole("checkbox", {
+      name: "Show answers on screen",
+    });
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+
+    expect(toggle).toBeChecked();
+    expect(answerKey).not.toHaveClass("answer-key--screen-hidden");
+    expect(answerKey).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("renders one complete compact Speed route page per hole", () => {
+    const course = fixtureCourse(3);
+    const { container } = render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const answerKey = container.querySelector<HTMLElement>(".golf-answer-key");
+    const pages = Array.from(
+      answerKey!.querySelectorAll<HTMLElement>(".golf-answer-page"),
+    );
+
+    expect(pages).toHaveLength(course.holeCount);
+    pages.forEach((page, index) => {
+      const holeNumber = index + 1;
+      expect(page).toHaveAttribute(
+        "data-print-page",
+        `golf-answer-${holeNumber}`,
+      );
+      expect(
+        within(page).getByRole("heading", {
+          hidden: true,
+          level: 3,
+          name: `Hole ${holeNumber} · Par 4`,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(page).getByText(course.seed, {
+          exact: true,
+          selector: "code",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(page).getByText(course.courseCode, {
+          exact: true,
+          selector: "code",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(page).getByText(/not a deterministic Dice Golf solution/i),
+      ).toBeInTheDocument();
+
+      const map = within(page).getByRole("img", {
+        hidden: true,
+        name: `Hole ${holeNumber}, Par 4`,
+      });
+      expect(map).toHaveClass("golf-map--compact");
+      expect(map).toHaveAttribute(
+        "aria-labelledby",
+        `golf-answer-hole-${holeNumber}-map-title`,
+      );
+      const routeSegments = map.querySelectorAll(".golf-map__route-segment");
+      expect(routeSegments).toHaveLength(course.par);
+      expect(
+        Array.from(routeSegments, (segment) =>
+          segment.querySelector("text")?.textContent,
+        ),
+      ).toEqual(["1", "2", "3", "4"]);
+      const routeLayer = map.querySelector(".golf-map__route-layer");
+      const markerLayer = map.querySelector(".golf-map__marker-layer");
+      expect(routeLayer).not.toBeNull();
+      expect(markerLayer).not.toBeNull();
+      expect(
+        routeLayer!.compareDocumentPosition(markerLayer!) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+      ).toBeTruthy();
+
+      const strokes = within(page).getAllByRole("listitem", { hidden: true });
+      expect(strokes).toHaveLength(course.par);
+      expect(strokes[0]).toHaveTextContent("Club: iron");
+      expect(strokes[0]).toHaveTextContent("Direction: E");
+      expect(strokes[0]).toHaveTextContent("Requested distance: 3 spaces");
+      expect(strokes[0]).toHaveTextContent("Requested coordinate: D2");
+      expect(strokes[0]).toHaveTextContent("Slope effect: none");
+      expect(strokes[0]).toHaveTextContent("Overshoot: none");
+      expect(strokes[0]).toHaveTextContent("Final coordinate: D2");
+      expect(strokes[3]).toHaveTextContent("Club: putter");
+      expect(strokes[3]).toHaveTextContent("Final coordinate: K2");
+    });
+  });
+
+  it("validates direct Golf answer-key course data before rendering pages", () => {
+    const course = fixtureCourse(3);
+    const malformed = {
+      ...course,
+      holes: course.holes.map((hole, index) =>
+        index === 1 ? { ...hole, holeNumber: 1 } : hole,
+      ),
+    };
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+
+    try {
+      expect(() =>
+        render(
+          <GolfAnswerKey course={malformed} visible={false} />,
+          { container },
+        ),
+      ).toThrow("Golf course hole 2 must have holeNumber 2.");
+      expect(container.querySelector("[data-print-page]")).toBeNull();
+    } finally {
+      container.remove();
+    }
+  });
+
+  it.each([
+    ["empty", []],
+    ["partial", legalParFourSolution().slice(0, 3)],
+  ] as const)(
+    "rejects an %s answer route before rendering pages",
+    (_case, solution) => {
+      const course = fixtureCourse(1);
+      const malformed = {
+        ...course,
+        holes: [{ ...course.holes[0], solution }],
+      };
+
+      expectAnswerKeyRejection(
+        malformed,
+        "Golf answer route for hole 1 must contain exactly 4 strokes.",
+      );
+    },
+  );
+
+  it("rejects an exact-par legal route that does not complete the hole", () => {
+    const course = fixtureCourse(1);
+    const solution: readonly GolfStroke[] = [
+      ...legalParFourSolution().slice(0, 3),
+      {
+        club: "putter",
+        direction: "W",
+        requestedDistance: 1,
+        requestedLanding: { column: 8, row: 1 },
+        resolvedLanding: { column: 8, row: 1 },
+        slopeRoll: null,
+        overshoot: false,
+        completesHole: false,
+      },
+    ];
+    const malformed = {
+      ...course,
+      holes: [{ ...course.holes[0], solution }],
+    };
+
+    expectAnswerKeyRejection(
+      malformed,
+      "Golf answer route for hole 1 must complete the hole on its final stroke.",
+    );
   });
 
   it.each([1, 3, 6, 9] as const)(
@@ -611,7 +822,7 @@ describe("GolfWorksheet", () => {
     });
   });
 
-  it("orders rules, every hole, and the identified scorecard as print pages", () => {
+  it("orders rules, every hole, the scorecard, and every answer page", () => {
     const course = fixtureCourse(3);
     const { container } = render(
       <GolfWorksheet
@@ -635,6 +846,9 @@ describe("GolfWorksheet", () => {
       "golf-hole-2",
       "golf-hole-3",
       "golf-scorecard",
+      "golf-answer-1",
+      "golf-answer-2",
+      "golf-answer-3",
     ]);
     expect(
       within(scorecard).getByText(course.seed, { selector: "code" }),
@@ -763,6 +977,23 @@ function expectScorecardRejection(
     expect(
       container.querySelector('[data-print-page="golf-scorecard"]'),
     ).toBeNull();
+  } finally {
+    container.remove();
+  }
+}
+
+function expectAnswerKeyRejection(
+  course: GolfCourse,
+  message: string,
+): void {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+
+  try {
+    expect(() =>
+      render(<GolfAnswerKey course={course} visible={false} />, { container }),
+    ).toThrow(message);
+    expect(container.querySelector("[data-print-page]")).toBeNull();
   } finally {
     container.remove();
   }

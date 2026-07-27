@@ -1,9 +1,10 @@
 "use client";
 
-import type { Ref } from "react";
+import { useState, type Ref } from "react";
 
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
 import { validateGolfCourseHoles } from "./golf-course-validation";
+import { GolfAnswerKey } from "./golf-answer-key";
 import { GolfMap } from "./golf-map";
 import { GolfRules } from "./golf-rules";
 import { GolfScorecard } from "./golf-scorecard";
@@ -22,6 +23,8 @@ export function GolfWorksheet({
   includeAnswerKey,
   onNewWorksheet,
 }: GolfWorksheetProps) {
+  const [showAnswers, setShowAnswers] = useState(false);
+
   validateGolfCourseHoles(course);
 
   const holeLabel = course.holeCount === 1 ? "hole" : "holes";
@@ -54,10 +57,10 @@ export function GolfWorksheet({
       </header>
 
       <WorksheetControls
-        includeAnswerKey={false}
+        includeAnswerKey={includeAnswerKey}
         onNewWorksheet={onNewWorksheet}
-        onShowAnswersChange={() => undefined}
-        showAnswers={false}
+        onShowAnswersChange={setShowAnswers}
+        showAnswers={showAnswers}
       />
 
       <GolfRules course={course} />
@@ -95,6 +98,10 @@ export function GolfWorksheet({
       </section>
 
       <GolfScorecard course={course} />
+
+      {includeAnswerKey ? (
+        <GolfAnswerKey course={course} visible={showAnswers} />
+      ) : null}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AnswerKey } from "../../components/worksheet/answer-key";
 import { KenKenWorksheet } from "../../components/worksheet/kenken-worksheet";
 import { SymbolGridWorksheet } from "../../components/worksheet/symbol-grid-worksheet";
 import type { KenKenPuzzle } from "../../lib/puzzles/kenken/types";
@@ -332,6 +333,39 @@ describe("KenKen worksheet", () => {
 });
 
 describe("worksheet controls and answers", () => {
+  it("preserves shared AnswerKey output while allowing an additive layout class", () => {
+    const { rerender } = render(
+      <AnswerKey visible={false}>
+        <p>Shared answer</p>
+      </AnswerKey>,
+    );
+    let answerKey = document.querySelector<HTMLElement>(
+      '.answer-key[aria-label="Answer key"]',
+    );
+
+    expect(answerKey).toHaveAttribute(
+      "class",
+      "answer-key answer-key--screen-hidden",
+    );
+    expect(answerKey?.querySelector(".answer-key__heading")).not.toBeNull();
+    expect(answerKey?.querySelector(".answer-key__grid")?.textContent).toBe(
+      "Shared answer",
+    );
+
+    rerender(
+      <AnswerKey className="golf-answer-key" visible>
+        <p>Golf answer</p>
+      </AnswerKey>,
+    );
+    answerKey = document.querySelector<HTMLElement>(
+      '.answer-key[aria-label="Answer key"]',
+    );
+    expect(answerKey).toHaveAttribute("class", "answer-key golf-answer-key");
+    expect(answerKey?.querySelector(".answer-key__grid")?.textContent).toBe(
+      "Golf answer",
+    );
+  });
+
   it("keeps an included answer section separate and screen-hidden until requested", async () => {
     const user = userEvent.setup();
     render(
