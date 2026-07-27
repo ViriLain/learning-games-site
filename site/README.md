@@ -25,7 +25,8 @@ or persistent storage, and it does not send puzzle data to a server.
 Golf supports Par 3, 4, and 5 courses with 1, 3, 6, or 9 holes. Each worksheet
 prints one rules and terrain-legend page, one page per hole, a dual-mode
 scorecard, and optional per-hole Speed Golf answer pages. The raw seed and full
-course code appear on every playable, scorecard, and answer page.
+course code appear on the rules page, every hole page, the scorecard, and every
+included answer page.
 
 Both modes use eight-direction movement. Water may be crossed but not landed
 in; trees cannot be landed on and may be crossed only when starting from the
