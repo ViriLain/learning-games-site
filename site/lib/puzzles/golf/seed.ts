@@ -12,7 +12,8 @@ const CURRENT_GENERATOR_VERSION: GolfGeneratorVersion = 1;
 const FNV1A_OFFSET_BASIS = 0x811c_9dc5;
 const FNV1A_PRIME = 0x0100_0193;
 const MAX_SEED_CODE_POINTS = 64;
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/u;
+const PROHIBITED_SEED_CHARACTER =
+  /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
 const COMPLETE_COURSE_CODE = /^g([1-9]\d*)-p([345])-h([1369]):(.*)$/u;
 
 export function normalizeGolfSeed(value: string): string {
@@ -109,7 +110,7 @@ function isValidSeed(seed: string): boolean {
   return (
     seed.length > 0 &&
     [...seed].length <= MAX_SEED_CODE_POINTS &&
-    !CONTROL_CHARACTER.test(seed)
+    !PROHIBITED_SEED_CHARACTER.test(seed)
   );
 }
 

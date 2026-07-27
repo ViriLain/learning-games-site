@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { KENKEN_PRESETS } from "../../lib/puzzles/kenken/config";
 import { SYMBOL_GRID_PRESETS } from "../../lib/puzzles/symbol-grid/config";
@@ -63,6 +63,10 @@ const GOLF_IDENTITY = {
   seed: "worker-test",
   courseCode: "g1-p3-h1:worker-test",
 } as const;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("puzzle generation Worker boundary", () => {
   it("generates a deterministic Symbol Grid batch from one seeded request", () => {
@@ -242,5 +246,64 @@ describe("puzzle generation Worker boundary", () => {
 
     expect(worker.postMessage).toHaveBeenCalledTimes(1);
     expect(worker.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a request timeout when the Worker replies", async () => {
+    vi.useFakeTimers();
+    const worker = new ManualWorker();
+    const client = createGenerationWorkerClient(() => worker);
+    const pending = client.generate(EASY_SYMBOL_GRID_REQUEST);
+
+    expect(vi.getTimerCount()).toBe(1);
+    worker.onmessage?.(
+      new MessageEvent("message", {
+        data: executeGenerationRequest(worker.posted[0]!),
+      }),
+    );
+
+    await expect(pending).resolves.toMatchObject({
+      id: 1,
+      type: "result",
+      puzzleType: "symbol-grid",
+    });
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(worker.terminate).not.toHaveBeenCalled();
+    client.dispose();
+  });
+
+  it("times out a live Worker that never replies and rejects all pending work", async () => {
+    vi.useFakeTimers();
+    const worker = new ManualWorker();
+    const client = createGenerationWorkerClient(() => worker);
+    const symbolGrid = client.generate(EASY_SYMBOL_GRID_REQUEST);
+    const golf = client.generate({
+      puzzleType: "golf",
+      identity: GOLF_IDENTITY,
+    });
+    const resultsPromise = Promise.allSettled([symbolGrid, golf]);
+
+    expect(vi.getTimerCount()).toBe(2);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    const results = await resultsPromise;
+    for (const result of results) {
+      expect(result.status).toBe("rejected");
+      if (result.status === "rejected") {
+        expect(result.reason).toBeInstanceOf(Error);
+        expect((result.reason as Error).message).toBe(
+          "Puzzle generation Worker timed out.",
+        );
+      }
+    }
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+    expect(worker.posted).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+
+    await expect(client.generate(EASY_SYMBOL_GRID_REQUEST)).rejects.toThrow(
+      "Puzzle generation Worker timed out.",
+    );
+    expect(worker.posted).toHaveLength(2);
   });
 });

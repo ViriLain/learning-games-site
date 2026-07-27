@@ -23,6 +23,14 @@ export const GOLF_MAX_GRID_POINTS = 10_000;
 
 const GOLF_CLUBS = ["driver", "iron", "putter"] as const;
 
+const GOLF_TERRAIN_DRAW_ORDER: Readonly<
+  Record<GolfTerrainPatch["terrain"], number>
+> = {
+  fairway: 0,
+  sand: 1,
+  water: 2,
+};
+
 const SLOPE_ROTATIONS: Readonly<Record<GolfDirection, number>> = {
   N: 0,
   NE: 45,
@@ -154,18 +162,25 @@ export function buildGolfHolePresentation(
     }),
   ).flat();
 
-  // Visual terrain draw order is data-defined. Do not sort source patches.
-  const terrainPatches = hole.terrainPatches.map((patch, index) => {
-    const coordinateLabel = formatGolfCoordinate(patch.center);
-    return {
-      key: `terrain-${index}-${patch.terrain}-${coordinateLabel}`,
-      terrain: patch.terrain,
-      className: `golf-map__terrain--${patch.terrain}` as const,
-      ...point(patch.center),
-      radiusX: scaledRadius(patch.radiusColumns),
-      radiusY: scaledRadius(patch.radiusRows),
-    };
-  });
+  const terrainPatches = hole.terrainPatches
+    .map((patch, index) => ({ patch, index }))
+    .sort(
+      (first, second) =>
+        GOLF_TERRAIN_DRAW_ORDER[first.patch.terrain] -
+          GOLF_TERRAIN_DRAW_ORDER[second.patch.terrain] ||
+        first.index - second.index,
+    )
+    .map(({ patch, index }) => {
+      const coordinateLabel = formatGolfCoordinate(patch.center);
+      return {
+        key: `terrain-${index}-${patch.terrain}-${coordinateLabel}`,
+        terrain: patch.terrain,
+        className: `golf-map__terrain--${patch.terrain}` as const,
+        ...point(patch.center),
+        radiusX: scaledRadius(patch.radiusColumns),
+        radiusY: scaledRadius(patch.radiusRows),
+      };
+    });
 
   const tee = keyedPoint("tee", hole.height, hole.tee);
   const target = keyedPoint("hole", hole.height, hole.hole);

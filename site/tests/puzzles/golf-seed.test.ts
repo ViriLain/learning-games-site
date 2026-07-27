@@ -105,6 +105,18 @@ describe("parseGolfCourseInput", () => {
     });
   });
 
+  it.each([
+    ["raw seed with a line separator", "family\u2028night"],
+    ["raw seed with a paragraph separator", "family\u2029night"],
+    ["course code with a line separator", "g1-p4-h6:family\u2028night"],
+    ["course code with a paragraph separator", "g1-p4-h6:family\u2029night"],
+  ])("rejects a %s", (_case, input) => {
+    expect(parseGolfCourseInput(input, 4, 6)).toEqual({
+      ok: false,
+      error: { code: "invalid_seed" },
+    });
+  });
+
   it("preserves case and internal spaces", () => {
     expect(parseGolfCourseInput("Family Night", 4, 6)).toMatchObject({
       ok: true,

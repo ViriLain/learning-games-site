@@ -162,7 +162,7 @@ describe("buildGolfHolePresentation", () => {
     );
   });
 
-  it("preserves terrain draw order and gives every feature stable render metadata", () => {
+  it("derives terrain and feature render metadata", () => {
     const presentation = buildGolfHolePresentation(fixtureHole());
 
     expect(presentation.terrainPatches).toEqual([
@@ -496,16 +496,37 @@ describe("buildGolfHolePresentation", () => {
     ).toThrow("Golf route stroke 1 is not legal from A1.");
   });
 
-  it("keeps deliberately shuffled patch draw order while using terrain precedence", () => {
-    const hole = fixtureHole();
-    const shuffled: GolfHole = {
-      ...hole,
+  it("orders overlapping terrain by gameplay precedence with stable source keys", () => {
+    const shuffled = routeHole({
+      height: 3,
+      hole: { column: 6, row: 2 },
       terrainPatches: [
-        hole.terrainPatches[2],
-        hole.terrainPatches[0],
-        hole.terrainPatches[1],
+        {
+          terrain: "water",
+          center: { column: 3, row: 1 },
+          radiusColumns: 1,
+          radiusRows: 1,
+        },
+        {
+          terrain: "fairway",
+          center: { column: 3, row: 1 },
+          radiusColumns: 3,
+          radiusRows: 1,
+        },
+        {
+          terrain: "sand",
+          center: { column: 3, row: 1 },
+          radiusColumns: 2,
+          radiusRows: 1,
+        },
+        {
+          terrain: "fairway",
+          center: { column: 3, row: 1 },
+          radiusColumns: 3,
+          radiusRows: 1,
+        },
       ],
-    };
+    });
 
     const presentation = buildGolfHolePresentation(shuffled);
 
@@ -519,26 +540,32 @@ describe("buildGolfHolePresentation", () => {
       ),
     ).toEqual([
       {
-        key: "terrain-0-water-B3",
-        terrain: "water",
-        coordinateLabel: "B3",
-      },
-      {
-        key: "terrain-1-fairway-E2",
+        key: "terrain-1-fairway-D2",
         terrain: "fairway",
-        coordinateLabel: "E2",
+        coordinateLabel: "D2",
       },
       {
-        key: "terrain-2-sand-H3",
+        key: "terrain-3-fairway-D2",
+        terrain: "fairway",
+        coordinateLabel: "D2",
+      },
+      {
+        key: "terrain-2-sand-D2",
         terrain: "sand",
-        coordinateLabel: "H3",
+        coordinateLabel: "D2",
+      },
+      {
+        key: "terrain-0-water-D2",
+        terrain: "water",
+        coordinateLabel: "D2",
       },
     ]);
+    expect(
+      new Set(presentation.terrainPatches.map((patch) => patch.key)).size,
+    ).toBe(presentation.terrainPatches.length);
     expect(presentation.spatialSummary).toBe(
-      "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
-        "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
-        "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
-        "Slopes: A3 N, B3 NE, C3 E, D3 SE, E3 S, F3 SW, G3 W, H3 NW.",
+      "Terrain: fairway A2, G2; sand B2, F2; water D1, C2, D2, E2, D3. " +
+        "Rough is every remaining unlisted grid point. Trees: none. Slopes: none.",
     );
   });
 
@@ -804,6 +831,58 @@ describe("buildGolfRoutePresentation", () => {
 });
 
 describe("GolfMap", () => {
+  it("paints overlapping fairway, sand, and water in gameplay precedence order", () => {
+    const hole = routeHole({
+      height: 3,
+      hole: { column: 6, row: 2 },
+      terrainPatches: [
+        {
+          terrain: "water",
+          center: { column: 3, row: 1 },
+          radiusColumns: 1,
+          radiusRows: 1,
+        },
+        {
+          terrain: "sand",
+          center: { column: 3, row: 1 },
+          radiusColumns: 2,
+          radiusRows: 1,
+        },
+        {
+          terrain: "fairway",
+          center: { column: 3, row: 1 },
+          radiusColumns: 3,
+          radiusRows: 1,
+        },
+      ],
+    });
+
+    const markup = renderToStaticMarkup(
+      createElement(GolfMap, { hole, id: "terrain-precedence" }),
+    );
+    const renderedTerrainOrder = (layerClassName: string) => {
+      const layerStart = markup.indexOf(`class="${layerClassName}"`);
+      const layerEnd = markup.indexOf("</g>", layerStart);
+      return Array.from(
+        markup
+          .slice(layerStart, layerEnd)
+          .matchAll(/golf-map__terrain--(fairway|sand|water)/g),
+        (match) => match[1],
+      );
+    };
+
+    expect(renderedTerrainOrder("golf-map__terrain-layer")).toEqual([
+      "fairway",
+      "sand",
+      "water",
+    ]);
+    expect(renderedTerrainOrder("golf-map__terrain-pattern-layer")).toEqual([
+      "fairway",
+      "sand",
+      "water",
+    ]);
+  });
+
   it("renders final semantic layers in stable order with the grid above terrain", () => {
     const markup = renderToStaticMarkup(
       createElement(GolfMap, { hole: fixtureHole(), id: "seventh-hole" }),

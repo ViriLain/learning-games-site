@@ -23,7 +23,10 @@ interface PendingRequest {
   readonly puzzleType: GenerationWorkerRequest["puzzleType"];
   readonly resolve: (response: GenerationWorkerResponse) => void;
   readonly reject: (error: Error) => void;
+  readonly timeoutId: ReturnType<typeof setTimeout>;
 }
+
+const REQUEST_TIMEOUT_MS = 30_000;
 
 function createBrowserWorker(): GenerationWorkerTransport {
   return new Worker(
@@ -43,6 +46,7 @@ export function createGenerationWorkerClient(
 
   const rejectPending = (error: Error) => {
     for (const request of pending.values()) {
+      clearTimeout(request.timeoutId);
       request.reject(error);
     }
     pending.clear();
@@ -63,6 +67,7 @@ export function createGenerationWorkerClient(
       return;
     }
     pending.delete(data.id);
+    clearTimeout(request.timeoutId);
 
     if (data.type === "result" && data.puzzleType !== request.puzzleType) {
       request.reject(
@@ -95,7 +100,15 @@ export function createGenerationWorkerClient(
       nextId += 1;
 
       return new Promise<GenerationWorkerResponse>((resolve, reject) => {
-        pending.set(id, { puzzleType: input.puzzleType, resolve, reject });
+        const timeoutId = setTimeout(() => {
+          close(new Error("Puzzle generation Worker timed out."));
+        }, REQUEST_TIMEOUT_MS);
+        pending.set(id, {
+          puzzleType: input.puzzleType,
+          resolve,
+          reject,
+          timeoutId,
+        });
         try {
           worker.postMessage({
             id,
