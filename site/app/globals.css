@@ -934,6 +934,11 @@ select {
   gap: 30px;
 }
 
+.worksheet-view--golf {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .worksheet-heading h1,
 .worksheet-puzzle h2,
 .answer-key h2,
@@ -1173,7 +1178,15 @@ select {
 }
 
 .golf-scorecard-page {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.golf-scorecard__scroll {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
+  contain: inline-size paint;
 }
 
 .golf-scorecard {

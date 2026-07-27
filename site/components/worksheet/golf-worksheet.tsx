@@ -32,7 +32,7 @@ export function GolfWorksheet({
   return (
     <section
       aria-labelledby="golf-worksheet-title"
-      className="worksheet-view"
+      className="worksheet-view worksheet-view--golf"
       data-answer-key-requested={includeAnswerKey}
     >
       <header className="worksheet-heading">

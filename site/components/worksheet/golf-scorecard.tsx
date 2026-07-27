@@ -44,49 +44,56 @@ export function GolfScorecard({ course }: GolfScorecardProps) {
         </dl>
       </header>
 
-      <table className="golf-scorecard">
-        <caption>Golf course scorecard</caption>
-        <thead>
-          <tr>
-            <th scope="col">Hole</th>
-            <th scope="col">Par</th>
-            <th scope="col">Dice Golf Strokes</th>
-            <th scope="col">Dice +/−</th>
-            <th scope="col">Speed Golf Strokes</th>
-            <th scope="col">Speed +/−</th>
-          </tr>
-        </thead>
-        <tbody>
-          {course.holes.map((hole) => (
-            <tr key={hole.holeNumber}>
-              <th scope="row">Hole {hole.holeNumber}</th>
-              <td>{hole.par}</td>
-              <ScoreWritingCell
-                label={`Hole ${hole.holeNumber} Dice Golf strokes`}
-              />
-              <ScoreWritingCell
-                label={`Hole ${hole.holeNumber} Dice Golf score to par`}
-              />
-              <ScoreWritingCell
-                label={`Hole ${hole.holeNumber} Speed Golf strokes`}
-              />
-              <ScoreWritingCell
-                label={`Hole ${hole.holeNumber} Speed Golf score to par`}
-              />
+      <div
+        aria-label="Scrollable Golf scorecard table"
+        className="golf-scorecard__scroll"
+        role="region"
+        tabIndex={0}
+      >
+        <table className="golf-scorecard">
+          <caption>Golf course scorecard</caption>
+          <thead>
+            <tr>
+              <th scope="col">Hole</th>
+              <th scope="col">Par</th>
+              <th scope="col">Dice Golf Strokes</th>
+              <th scope="col">Dice +/−</th>
+              <th scope="col">Speed Golf Strokes</th>
+              <th scope="col">Speed +/−</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">Totals</th>
-            <td>{totalPar}</td>
-            <ScoreWritingCell label="Total Dice Golf strokes" />
-            <ScoreWritingCell label="Total Dice Golf score to par" />
-            <ScoreWritingCell label="Total Speed Golf strokes" />
-            <ScoreWritingCell label="Total Speed Golf score to par" />
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {course.holes.map((hole) => (
+              <tr key={hole.holeNumber}>
+                <th scope="row">Hole {hole.holeNumber}</th>
+                <td>{hole.par}</td>
+                <ScoreWritingCell
+                  label={`Hole ${hole.holeNumber} Dice Golf strokes`}
+                />
+                <ScoreWritingCell
+                  label={`Hole ${hole.holeNumber} Dice Golf score to par`}
+                />
+                <ScoreWritingCell
+                  label={`Hole ${hole.holeNumber} Speed Golf strokes`}
+                />
+                <ScoreWritingCell
+                  label={`Hole ${hole.holeNumber} Speed Golf score to par`}
+                />
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Totals</th>
+              <td>{totalPar}</td>
+              <ScoreWritingCell label="Total Dice Golf strokes" />
+              <ScoreWritingCell label="Total Dice Golf score to par" />
+              <ScoreWritingCell label="Total Speed Golf strokes" />
+              <ScoreWritingCell label="Total Speed Golf score to par" />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
       <div
         aria-label="Dice Golf only: course-wide mulligans"

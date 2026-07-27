@@ -433,6 +433,13 @@
     font-size: 8pt;
   }
 
+  .golf-scorecard__scroll {
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+    contain: none;
+  }
+
   .golf-scorecard th,
   .golf-scorecard td {
     padding: 5pt 3pt;

@@ -804,6 +804,45 @@ describe("GolfWorksheet", () => {
     },
   );
 
+  it("keeps the wide scorecard table inside a keyboard-scrollable region", () => {
+    const course = fixtureCourse(1);
+    render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+      />,
+    );
+    const scorecard = screen.getByRole("region", {
+      name: "Golf course scorecard",
+    });
+    const table = within(scorecard).getByRole("table", {
+      name: "Golf course scorecard",
+    });
+    const scrollRegion = within(scorecard).getByRole("region", {
+      name: "Scrollable Golf scorecard table",
+    });
+
+    expect(scrollRegion).toHaveClass("golf-scorecard__scroll");
+    expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    expect(scrollRegion).toContainElement(table);
+  });
+
+  it("marks the outer Golf worksheet for scoped width containment", () => {
+    const course = fixtureCourse(1);
+    const { container } = render(
+      <GolfWorksheet
+        course={course}
+        includeAnswerKey={false}
+        onNewWorksheet={() => undefined}
+      />,
+    );
+
+    expect(container.querySelector(".worksheet-view")).toHaveClass(
+      "worksheet-view--golf",
+    );
+  });
+
   it("pairs every score field with a visible writing line and an explicit screen-reader label", () => {
     const course = fixtureCourse(3);
     render(
@@ -1039,6 +1078,18 @@ describe("GolfWorksheet", () => {
       /@media \(max-width:\s*700px\)\s*\{[\s\S]*?\.golf-map\s*\{[^}]*max-width:\s*100%;[^}]*overflow:\s*visible/,
     );
     expect(screenCss).toMatch(
+      /\.golf-scorecard-page\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden/,
+    );
+    expect(screenCss).toMatch(
+      /\.golf-scorecard__scroll\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*overflow-x:\s*auto;[^}]*contain:\s*inline-size paint/,
+    );
+    expect(screenCss).toMatch(
+      /\.worksheet-view--golf\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%/,
+    );
+    expect(screenCss).not.toMatch(
+      /(?:html|body):has\(\.worksheet-view--golf\)[^{]*\{[^}]*overflow-x:/,
+    );
+    expect(screenCss).toMatch(
       /@media \(forced-colors:\s*active\)\s*\{[\s\S]*?\.golf-map__sand-hatch,[\s\S]*?stroke:\s*CanvasText/,
     );
 
@@ -1062,6 +1113,9 @@ describe("GolfWorksheet", () => {
     );
     expect(printCss).toMatch(
       /\.golf-answer-page \.golf-map--compact\s*\{[^}]*width:\s*auto;[^}]*max-width:[^;}]+;[^}]*max-height:[^;}]+;/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-scorecard__scroll\s*\{[^}]*overflow:\s*visible;[^}]*contain:\s*none/,
     );
     expect(printCss).toMatch(
       /\.golf-map__terrain-pattern,\s*\.golf-terrain-swatch\s*\{[^}]*-webkit-print-color-adjust:\s*exact;[^}]*print-color-adjust:\s*exact;[^}]*forced-color-adjust:\s*none/,
