@@ -117,6 +117,38 @@ describe("parseGolfCourseInput", () => {
     });
   });
 
+  it.each([
+    ["zero-width space", "​"],
+    ["zero-width non-joiner", "‌"],
+    ["left-to-right mark", "‎"],
+    ["right-to-left override", "‮"],
+    ["first strong isolate", "⁨"],
+    ["byte order mark", "﻿"],
+    ["soft hyphen", "­"],
+    ["Arabic letter mark", "؜"],
+  ])(
+    "rejects a seed carrying an invisible %s so a printed code stays reproducible",
+    (_case, character) => {
+      const failure = { ok: false, error: { code: "invalid_seed" } };
+
+      expect(parseGolfCourseInput(`sun${character}set`, 4, 6)).toEqual(failure);
+      expect(
+        parseGolfCourseInput(`g1-p4-h6:sun${character}set`, 4, 6),
+      ).toEqual(failure);
+    },
+  );
+
+  it("keeps a course code readable off paper: same printed text, same course", () => {
+    // A pasted seed can carry an invisible character that survives NFC and
+    // changes the hash. Two codes that print identically must not build
+    // different courses, so the one with the hidden character is rejected.
+    const visible = parseGolfCourseInput("g1-p4-h6:sunset", 4, 6);
+    const hidden = parseGolfCourseInput("g1-p4-h6:sun​set", 4, 6);
+
+    expect(visible.ok).toBe(true);
+    expect(hidden.ok).toBe(false);
+  });
+
   it("preserves case and internal spaces", () => {
     expect(parseGolfCourseInput("Family Night", 4, 6)).toMatchObject({
       ok: true,

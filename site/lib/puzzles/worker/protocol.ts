@@ -61,10 +61,12 @@ export type GenerationWorkerResponse =
       readonly result: Result<readonly KenKenPuzzle[], KenKenGenerationFailure>;
     }
   | {
+      // A Golf request always produces exactly one course, unlike the batched
+      // puzzle types, so the response is not array-shaped.
       readonly id: number;
       readonly type: "result";
       readonly puzzleType: "golf";
-      readonly result: Result<readonly GolfCourse[], GolfGenerationFailure>;
+      readonly result: Result<GolfCourse, GolfGenerationFailure>;
     }
   | {
       readonly id: number;
@@ -96,25 +98,13 @@ export function executeGenerationRequest(
   request: GenerationWorkerRequest,
 ): GenerationWorkerResponse {
   switch (request.puzzleType) {
-    case "golf": {
-      const result = generateGolfCourse(request.identity);
-
-      if (!result.ok) {
-        return {
-          id: request.id,
-          type: "result",
-          puzzleType: request.puzzleType,
-          result,
-        };
-      }
-
+    case "golf":
       return {
         id: request.id,
         type: "result",
         puzzleType: request.puzzleType,
-        result: { ok: true, value: [result.value] },
+        result: generateGolfCourse(request.identity),
       };
-    }
     case "symbol-grid": {
       const random = createSeededRandom(request.seed);
       const puzzles: SymbolGridPuzzle[] = [];

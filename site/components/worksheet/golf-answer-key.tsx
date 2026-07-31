@@ -1,13 +1,9 @@
 import { useId } from "react";
 
-import {
-  buildGolfHolePresentation,
-  buildGolfRoutePresentation,
-} from "../../lib/presentation/golf";
+import { buildGolfRoutePresentation } from "../../lib/presentation/golf";
 import { sameCoordinate } from "../../lib/puzzles/golf/terrain";
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
 import { AnswerKey } from "./answer-key";
-import { validateGolfCourseHoles } from "./golf-course-validation";
 import { GolfMap } from "./golf-map";
 
 interface GolfAnswerKeyProps {
@@ -18,20 +14,15 @@ interface GolfAnswerKeyProps {
 export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
   const instanceId = buildAnswerKeyInstanceId(useId());
 
-  validateGolfCourseHoles(course);
+  // GolfWorksheet has already validated the course shape; this only checks the
+  // answer route, which nothing upstream verifies.
   const answers = course.holes.map((hole) => {
-    if (!Array.isArray(hole.solution)) {
-      throw new TypeError(
-        `Golf answer route for hole ${hole.holeNumber} must be an array.`,
-      );
-    }
     if (hole.solution.length !== hole.par) {
       throw new RangeError(
         `Golf answer route for hole ${hole.holeNumber} must contain exactly ${hole.par} strokes.`,
       );
     }
 
-    buildGolfHolePresentation(hole, hole.solution);
     const finalStroke = hole.solution.at(-1);
     if (
       finalStroke === undefined ||

@@ -1,6 +1,10 @@
-import { useId } from "react";
+import { useId, useMemo } from "react";
 
-import { buildGolfHolePresentation } from "../../lib/presentation/golf";
+import {
+  buildGolfHolePresentation,
+  GOLF_GRID_PATTERN_OFFSET,
+  GOLF_GRID_STEP,
+} from "../../lib/presentation/golf";
 import type {
   GolfDirection,
   GolfHole,
@@ -41,18 +45,25 @@ interface GolfSlopeSymbolProps extends GolfSymbolProps {
 
 const GOLF_TERRAINS = ["rough", "fairway", "sand", "water"] as const;
 
+/** Stable identity so the presentation memo survives renders of a routeless map. */
+const NO_ROUTE: readonly GolfStroke[] = [];
+
 export function GolfMap({
   hole,
   id,
   compact = false,
-  route = [],
+  route = NO_ROUTE,
 }: GolfMapProps) {
   const generatedId = useId();
   const baseId =
     id === undefined ? buildFallbackId(generatedId) : requireExplicitId(id);
   const titleId = `${baseId}-title`;
   const descriptionId = `${baseId}-description`;
-  const presentation = buildGolfHolePresentation(hole, route);
+  // Builds the whole grid plus the spatial description; both are O(width x height).
+  const presentation = useMemo(
+    () => buildGolfHolePresentation(hole, route),
+    [hole, route],
+  );
 
   return (
     <svg
@@ -66,6 +77,22 @@ export function GolfMap({
       <desc id={descriptionId}>{presentation.description}</desc>
       <defs>
         <GolfTerrainPatternDefinitions id={baseId} />
+        <pattern
+          id={`${baseId}-grid-pattern`}
+          width={GOLF_GRID_STEP}
+          height={GOLF_GRID_STEP}
+          patternUnits="userSpaceOnUse"
+          patternTransform={`translate(${GOLF_GRID_PATTERN_OFFSET} ${GOLF_GRID_PATTERN_OFFSET})`}
+          data-grid-step={GOLF_GRID_STEP}
+        >
+          <circle
+            className="golf-map__grid-dot"
+            cx={GOLF_GRID_STEP / 2}
+            cy={GOLF_GRID_STEP / 2}
+            r={presentation.markerSizes.gridDot}
+            fill="currentColor"
+          />
+        </pattern>
       </defs>
 
       <g className="golf-map__paper-layer">
@@ -121,20 +148,19 @@ export function GolfMap({
       </g>
 
       <g className="golf-map__grid-layer">
-        {presentation.gridPoints.map((point) => (
-          <circle
-            key={point.key}
-            className="golf-map__grid-dot"
-            cx={point.x}
-            cy={point.y}
-            r={presentation.markerSizes.gridDot}
-            fill="currentColor"
-          />
-        ))}
-        <g
-          className="golf-map__coordinate-label-layer"
-          aria-label={presentation.coordinateOriginLabel}
-        >
+        <rect
+          className="golf-map__grid-dots"
+          x="0"
+          y="0"
+          width={presentation.viewBox.width}
+          height={presentation.viewBox.height}
+          fill={`url(#${baseId}-grid-pattern)`}
+        />
+        {/*
+          No aria-label here: `role="img"` on the root svg makes this subtree
+          presentational, so the origin statement lives in `<desc>` instead.
+        */}
+        <g className="golf-map__coordinate-label-layer">
           {presentation.coordinateLabels.map((label) => (
             <text
               key={label.key}

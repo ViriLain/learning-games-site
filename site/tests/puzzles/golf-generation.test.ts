@@ -5,6 +5,7 @@ import {
   validateGolfCandidate,
 } from "../../lib/puzzles/golf/generate";
 import { enumerateSpeedGolfStrokes } from "../../lib/puzzles/golf/rules";
+import { hashGolfSeed } from "../../lib/puzzles/golf/seed";
 import {
   GolfSearchBudgetExhausted,
   solveGolfHole,
@@ -14,6 +15,7 @@ import {
   isInBounds,
   sameCoordinate,
   terrainAt,
+  translate,
   treeAt,
 } from "../../lib/puzzles/golf/terrain";
 import type {
@@ -21,6 +23,7 @@ import type {
   GolfCoordinate,
   GolfCourseIdentity,
   GolfDirection,
+  GolfHole,
   GolfHoleLayout,
   GolfPar,
   GolfTerrain,
@@ -101,6 +104,14 @@ function validPar3Layout(
     par: 3,
     ...overrides,
   };
+}
+
+function withSparseFirstSlot<T>(values: readonly T[]): readonly T[] {
+  const sparseValues = new Array<T>(values.length);
+  for (let index = 1; index < values.length; index += 1) {
+    sparseValues[index] = values[index];
+  }
+  return sparseValues;
 }
 
 function wrongParLayout(): GolfHoleLayout {
@@ -264,6 +275,59 @@ function hasPuttOnlyRoute(layout: GolfHoleLayout): boolean {
   return false;
 }
 
+function solutionCrossesHazard(hole: GolfHole): boolean {
+  let start = hole.tee;
+
+  for (const stroke of hole.solution) {
+    for (let step = 1; step <= stroke.requestedDistance; step += 1) {
+      const traversed = translate(start, stroke.direction, step);
+      if (traversed === null) {
+        break;
+      }
+      if (
+        terrainAt(hole, traversed) === "water" ||
+        treeAt(hole, traversed)
+      ) {
+        return true;
+      }
+      if (sameCoordinate(traversed, hole.hole)) {
+        break;
+      }
+    }
+
+    start = stroke.resolvedLanding;
+  }
+
+  return false;
+}
+
+function solutionInteractsWithFeatures(hole: GolfHole): boolean {
+  let start = hole.tee;
+
+  for (const stroke of hole.solution) {
+    const startTerrain = terrainAt(hole, start);
+    if (
+      startTerrain === "fairway" ||
+      startTerrain === "sand" ||
+      stroke.slopeRoll !== null
+    ) {
+      return true;
+    }
+    start = stroke.resolvedLanding;
+  }
+
+  return solutionCrossesHazard(hole);
+}
+
+function routeSignature(hole: GolfHole): string {
+  return hole.solution
+    .map(
+      ({ club, direction, slopeRoll }) =>
+        `${club}:${direction}:${slopeRoll ?? "-"}`,
+    )
+    .join("|");
+}
+
 describe("generateGolfCourse", () => {
   it("generates the same deep-equal course from the same literal identity", () => {
     const courseIdentity: GolfCourseIdentity = {
@@ -315,12 +379,14 @@ describe("generateGolfCourse", () => {
 
       expect(hole.par).toBe(par);
       expect(hole.tee.row).toBeLessThan(hole.hole.row);
-      expect(endpointDistance).toBeGreaterThanOrEqual(3 * par - 2);
+      // Separations below the straight-line band are legal: those holes only
+      // reach par by detouring around hazards.
+      expect(endpointDistance).toBeGreaterThanOrEqual(3 * par - 4);
       expect(endpointDistance).toBeLessThanOrEqual(3 * par);
       expect(effectiveTerrainCount(hole, "fairway")).toBeGreaterThanOrEqual(5);
       expect(effectiveTerrainCount(hole, "sand")).toBeGreaterThanOrEqual(2);
       expect(effectiveTerrainCount(hole, "water")).toBeGreaterThanOrEqual(3);
-      expect(hole.trees).toHaveLength(4);
+      expect(hole.trees.length).toBeGreaterThanOrEqual(4);
       expect(hole.slopes.length).toBeGreaterThanOrEqual(1);
       expect(pointFeatures.every((point) => isInBounds(hole, point))).toBe(
         true,
@@ -457,30 +523,29 @@ describe("generateGolfCourse", () => {
   });
 
   it.each([
-    ["negative max attempts", -1, 1_000],
-    ["fractional max attempts", 1.5, 1_000],
-    ["above retry ceiling", 251, 1_000],
-    ["maximum safe max attempts", Number.MAX_SAFE_INTEGER, 1_000],
-    ["unsafe max attempts", Number.MAX_SAFE_INTEGER + 1, 1_000],
-    ["zero solver budget", 1, 0],
-    ["negative solver budget", 1, -1],
-    ["fractional solver budget", 1, 1.5],
-    ["unsafe solver budget", 1, Number.MAX_SAFE_INTEGER + 1],
-  ] as const)(
-    "rejects %s",
-    (_case, maxAttempts, solverNodeBudget) => {
-      expect(() =>
-        generateGolfCourse(identity(3), maxAttempts, solverNodeBudget),
-      ).toThrow(RangeError);
-    },
-  );
+    ["negative max attempts", { maxAttempts: -1 }],
+    ["fractional max attempts", { maxAttempts: 1.5 }],
+    ["above retry ceiling", { maxAttempts: 251 }],
+    ["maximum safe max attempts", { maxAttempts: Number.MAX_SAFE_INTEGER }],
+    ["unsafe max attempts", { maxAttempts: Number.MAX_SAFE_INTEGER + 1 }],
+    ["zero solver budget", { solverNodeBudget: 0 }],
+    ["negative solver budget", { solverNodeBudget: -1 }],
+    ["fractional solver budget", { solverNodeBudget: 1.5 }],
+    ["unsafe solver budget", { solverNodeBudget: Number.MAX_SAFE_INTEGER + 1 }],
+    ["zero time budget", { timeBudgetMs: 0 }],
+    ["negative time budget", { timeBudgetMs: -1 }],
+  ] as const)("rejects %s", (_case, options) => {
+    expect(() => generateGolfCourse(identity(3), options)).toThrow(RangeError);
+  });
 
   it("allows the documented maximum of 250 attempts", () => {
-    expect(generateGolfCourse(identity(3), 250).ok).toBe(true);
+    expect(generateGolfCourse(identity(3), { maxAttempts: 250 }).ok).toBe(true);
   });
 
   it("returns typed retry exhaustion without making an attempt", () => {
-    expect(generateGolfCourse(identity(5, 9, "no-attempts"), 0)).toEqual({
+    expect(
+      generateGolfCourse(identity(5, 9, "no-attempts"), { maxAttempts: 0 }),
+    ).toEqual({
       ok: false,
       error: {
         code: "retry_exhausted",
@@ -494,6 +559,88 @@ describe("generateGolfCourse", () => {
     });
   });
 
+  it("retries rejected candidates instead of accepting the first one built", () => {
+    // This seed's first candidate fails validation; the search must continue.
+    const retrying = identity(4, 1, "probe-1");
+
+    expect(generateGolfCourse(retrying, { maxAttempts: 1 }).ok).toBe(false);
+    expect(generateGolfCourse(retrying).ok).toBe(true);
+  });
+
+  it("stops with a typed time-budget failure before exhausting attempts", () => {
+    const clockReadings = [0, 0, 10_000];
+    let clockIndex = 0;
+    const clock = () => clockReadings[clockIndex++] ?? 10_000;
+
+    expect(
+      generateGolfCourse(identity(4, 1, "probe-1"), {
+        timeBudgetMs: 5_000,
+        clock,
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: "time_budget_exhausted",
+        seed: "probe-1",
+        holeNumber: 1,
+        par: 4,
+        attempts: 1,
+      },
+    });
+  });
+
+  it("rejects a valid first candidate that finishes after the time deadline", () => {
+    const courseIdentity = identity(3, 1, "deadline-first-2");
+    const clockReadings = [0, 0, 5_001];
+    let clockIndex = 0;
+    const clock = () => clockReadings[clockIndex++] ?? 5_001;
+
+    expect(
+      generateGolfCourse(courseIdentity, { maxAttempts: 1, clock: () => 0 })
+        .ok,
+    ).toBe(true);
+    expect(
+      generateGolfCourse(courseIdentity, {
+        maxAttempts: 1,
+        timeBudgetMs: 5_000,
+        clock,
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: "time_budget_exhausted",
+        holeNumber: 1,
+        attempts: 1,
+      },
+    });
+  });
+
+  it("does not start hole 2 after the whole-course deadline", () => {
+    const clockReadings = [0, 0, 0, 5_001];
+    let clockIndex = 0;
+    const clock = () => clockReadings[clockIndex++] ?? 5_001;
+
+    expect(
+      generateGolfCourse(identity(3, 3, "deadline-first-2"), {
+        maxAttempts: 1,
+        timeBudgetMs: 5_000,
+        clock,
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: "time_budget_exhausted",
+        seed: "deadline-first-2",
+        holeNumber: 2,
+        par: 3,
+        attempts: 0,
+        elapsedMs: 5_001,
+        message: "Golf hole 2 at Par 3 ran out of time after 0 attempts.",
+      },
+    });
+    expect(clockIndex).toBe(4);
+  });
+
   it.each(["family-night", "rainy:sunday", "Café"])(
     "generates the fixed corpus for seed %s at every supported par",
     (seed) => {
@@ -501,6 +648,61 @@ describe("generateGolfCourse", () => {
         const course = expectSuccess(generateGolfCourse(identity(par, 1, seed)));
         expect(course.holes[0].solution).toHaveLength(par);
       }
+    },
+  );
+
+  it.each([3, 4, 5] as const)(
+    "preserves route quality across the deterministic Par %i corpus",
+    (par) => {
+      const failures: string[] = [];
+      const holes: GolfHole[] = [];
+
+      for (let index = 0; index < 20; index += 1) {
+        const seed = `quality-${par}-${index}`;
+        const result = generateGolfCourse(identity(par, 1, seed));
+        if (!result.ok) {
+          failures.push(`${seed}: ${result.error.code}`);
+          continue;
+        }
+        holes.push(result.value.holes[0]);
+      }
+
+      const turningRoutes = holes.filter(
+        (hole) =>
+          new Set(hole.solution.map(({ direction }) => direction)).size > 1,
+      ).length;
+      const featureInteractingRoutes = holes.filter(
+        solutionInteractsWithFeatures,
+      ).length;
+      const uniqueRouteSignatures = new Set(holes.map(routeSignature)).size;
+
+      expect(failures, `Par ${par} generation failures`).toEqual([]);
+      expect(turningRoutes, `Par ${par} routes that change direction`).toBeGreaterThanOrEqual(
+        14,
+      );
+      expect(
+        featureInteractingRoutes,
+        `Par ${par} routes that interact with terrain or point features`,
+      ).toBeGreaterThanOrEqual(12);
+      expect(
+        uniqueRouteSignatures,
+        `Par ${par} distinct club/direction/slope route signatures`,
+      ).toBeGreaterThanOrEqual(16);
+    },
+  );
+
+  it.each([
+    [3, 1561611790],
+    [4, 1366270748],
+    [5, 3057883332],
+  ] as const)(
+    "locks the first released g1 Par %i course fingerprint",
+    (par, expectedFingerprint) => {
+      const course = expectSuccess(
+        generateGolfCourse(identity(par, 3, `g1-lock-par-${par}`)),
+      );
+
+      expect(hashGolfSeed(JSON.stringify(course))).toBe(expectedFingerprint);
     },
   );
 
@@ -567,6 +769,115 @@ describe("validateGolfCandidate", () => {
   });
 
   const validCandidate = validPar3Layout();
+  it.each([
+    {
+      malformedFeature: "non-array terrain patches",
+      layout: {
+        ...validCandidate,
+        terrainPatches: {},
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_terrain_patch"],
+    },
+    {
+      malformedFeature: "non-array trees",
+      layout: {
+        ...validCandidate,
+        trees: {},
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_point_feature", "insufficient_trees"],
+    },
+    {
+      malformedFeature: "non-array slopes",
+      layout: {
+        ...validCandidate,
+        slopes: {},
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_point_feature", "insufficient_slopes"],
+    },
+    {
+      malformedFeature: "unknown terrain patch discriminant",
+      layout: {
+        ...validCandidate,
+        terrainPatches: [
+          {
+            ...validCandidate.terrainPatches[0],
+            terrain: "lava",
+          },
+          ...validCandidate.terrainPatches.slice(1),
+        ],
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_terrain_patch"],
+    },
+    {
+      malformedFeature: "sparse terrain patches",
+      layout: {
+        ...validCandidate,
+        terrainPatches: withSparseFirstSlot(validCandidate.terrainPatches),
+      },
+      reasons: ["invalid_terrain_patch"],
+    },
+    {
+      malformedFeature: "sparse trees",
+      layout: {
+        ...validCandidate,
+        trees: withSparseFirstSlot(validCandidate.trees),
+      },
+      reasons: ["invalid_point_feature", "insufficient_trees"],
+    },
+    {
+      malformedFeature: "sparse slopes",
+      layout: {
+        ...validCandidate,
+        slopes: withSparseFirstSlot(validCandidate.slopes),
+      },
+      reasons: ["invalid_point_feature", "insufficient_slopes"],
+    },
+    {
+      malformedFeature: "null terrain-patch collection",
+      layout: {
+        ...validCandidate,
+        terrainPatches: null,
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_terrain_patch"],
+    },
+    {
+      malformedFeature: "primitive tree element",
+      layout: {
+        ...validCandidate,
+        trees: [42, ...validCandidate.trees.slice(1)],
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_point_feature", "insufficient_trees"],
+    },
+    {
+      malformedFeature: "unknown slope direction",
+      layout: {
+        ...validCandidate,
+        slopes: [
+          {
+            ...validCandidate.slopes[0],
+            direction: "UP",
+          },
+        ],
+      } as unknown as GolfHoleLayout,
+      reasons: ["invalid_point_feature", "insufficient_slopes"],
+    },
+  ] satisfies readonly {
+    malformedFeature: string;
+    layout: GolfHoleLayout;
+    reasons: readonly GolfCandidateFeatureIssue[];
+  }[])(
+    "returns typed invalid-feature reasons for $malformedFeature",
+    ({ layout, reasons }) => {
+      expect(validateGolfCandidate(layout, 3)).toEqual({
+        ok: false,
+        error: {
+          code: "invalid_features",
+          reasons,
+        },
+      });
+    },
+  );
+
   it.each(
     [
       {
@@ -627,7 +938,7 @@ describe("validateGolfCandidate", () => {
       {
         invariant: "endpoint placement",
         layout: validPar3Layout({
-          hole: { column: 1, row: 7 },
+          hole: { column: 1, row: 13 },
         }),
         reasons: ["invalid_endpoint_placement"],
       },

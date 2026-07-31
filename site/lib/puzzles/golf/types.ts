@@ -117,14 +117,37 @@ export type GolfCandidateRejection =
       readonly actualPar: number;
     };
 
-export interface GolfGenerationFailure {
-  readonly code: "retry_exhausted";
+interface GolfGenerationFailureBase {
   readonly seed: string;
   readonly holeNumber: number;
   readonly par: GolfPar;
   readonly attempts: number;
   readonly message: string;
 }
+
+/**
+ * The candidate budget ran out. Generation is deterministic in
+ * (seed, par, holeCount), so repeating the same request reproduces this exactly
+ * — only different settings can succeed.
+ */
+export interface GolfRetryExhaustedFailure extends GolfGenerationFailureBase {
+  readonly code: "retry_exhausted";
+}
+
+/**
+ * The wall-clock safety valve fired before the candidate budget did. This
+ * depends on device speed rather than the seed, so the same request may succeed
+ * on a retry.
+ */
+export interface GolfTimeBudgetExhaustedFailure
+  extends GolfGenerationFailureBase {
+  readonly code: "time_budget_exhausted";
+  readonly elapsedMs: number;
+}
+
+export type GolfGenerationFailure =
+  | GolfRetryExhaustedFailure
+  | GolfTimeBudgetExhaustedFailure;
 
 export type GolfGenerationResult = Result<GolfCourse, GolfGenerationFailure>;
 

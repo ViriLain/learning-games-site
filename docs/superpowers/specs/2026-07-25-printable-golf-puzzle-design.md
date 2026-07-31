@@ -109,6 +109,13 @@ Generator version 1 uses the complete course-code format
 `g1-p4-h6:family-night`. The identity includes generator version, par, hole
 count, and seed.
 
+The rewritten deterministic generator described by this specification is the
+first released `g1`/version 1 baseline. Three-hole canonical courses are locked
+by UTF-8 FNV-1a fingerprints over their serialized course data:
+`g1-lock-par-3` = `1561611790`, `g1-lock-par-4` = `1366270748`, and
+`g1-lock-par-5` = `3057883332`. These compact fixtures detect any output change
+to the released generator.
+
 Submitting an unversioned seed such as `family-night` uses the currently
 selected par and hole count and resolves to a complete code. Blank generation
 similarly resolves to a code such as `g1-p4-h6:golf-a4c91e2b`. Submitting a
@@ -125,9 +132,10 @@ never falls back to the current generator.
 
 Print both the seed and complete course code on all course materials. The
 prefix is part of the reproduction identity but not part of the seed hash. The
-initial implementation contains a version-dispatch boundary with generator
-version 1. Future generation changes must add a new version and retain dispatch
-for prior versions rather than silently changing existing course codes.
+initial implementation contains a version-dispatch boundary with the locked
+generator version 1 implementation. Any later algorithm change that alters
+generated course output must add a new generator version and retain dispatch
+for version 1 rather than changing the meaning of existing `g1` course codes.
 
 ## Course Model
 
@@ -186,7 +194,18 @@ For each hole:
 5. Run the Speed Golf breadth-first solver with the complete movement rules.
 6. Accept only a candidate whose shortest route is exactly the selected par.
 7. Apply the explicit feature and legibility acceptance criteria below.
-8. Retry deterministically, up to 250 candidates per hole.
+8. Retry deterministically, up to 250 candidates per hole, bounded additionally
+   by a wall-clock budget for the whole course so a slow device cannot walk the
+   full retry budget into the Worker request timeout. The attempt cap is the
+   primary bound and is what keeps a given seed reproducible; the time budget is
+   a safety valve and reports a distinct, retryable failure.
+
+Candidate tee and hole placement spans separations shorter than a clear
+straight-line route needs, so some accepted holes only reach par by detouring
+around hazards. Hazards are sampled along the tee-to-hole corridor rather than
+away from it. Layouts that happen to satisfy par by construction are not
+privileged over layouts that satisfy it through the solver: acceptance is
+decided only by the criteria below.
 
 Every accepted hole must satisfy all of these criteria:
 
@@ -244,9 +263,14 @@ Generation runs in the existing worker protocol. Extend the protocol with a
 Golf request/response rather than adding a second worker abstraction.
 
 When a blank seed is submitted, resolve and store the generated seed and
-complete course code before starting the worker. "Try same settings" repeats
-that resolved code. Returning to the form and submitting blank again creates a
-fresh seed.
+complete course code before starting the worker. A retry repeats that resolved
+code. Returning to the form and submitting blank again creates a fresh seed.
+
+The two generation failures are offered different actions, because they mean
+different things. `retry_exhausted` is deterministic in (seed, par, holeCount),
+so retrying the identical request cannot succeed; that panel offers only
+"Adjust settings". `time_budget_exhausted` depends on device speed, so that
+panel also offers "Try again" on the same resolved course code.
 
 ### Worksheet Screen
 
@@ -328,9 +352,13 @@ match par.
 - Invalid par and hole-count values are rejected before generation even if a
   request bypasses the UI.
 - Worker timeouts and disposal follow the existing typed failure paths.
-- Generation exhaustion identifies the failed hole and seed and offers retry
-  or settings adjustment.
-- Unexpected exceptions continue to the existing error boundary.
+- Generation exhaustion identifies the failed hole and seed, and offers the
+  action that can actually help: settings adjustment for `retry_exhausted`,
+  retry plus settings adjustment for `time_budget_exhausted`.
+- A generator that never returns a result at all (Worker load failure, timeout,
+  or disposal) is a distinct `unavailable` state. It keeps the form and its
+  settings on screen with a retry action, rather than unwinding to the route
+  error boundary and replacing the page.
 
 ## Testing
 

@@ -1,5 +1,4 @@
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
-import { validateGolfCourseHoles } from "./golf-course-validation";
 
 interface GolfScorecardProps {
   readonly course: Pick<
@@ -15,8 +14,6 @@ interface ScoreWritingCellProps {
 const MULLIGAN_COUNT = 6;
 
 export function GolfScorecard({ course }: GolfScorecardProps) {
-  validateGolfCourseHoles(course);
-
   const totalPar = course.par * course.holeCount;
 
   return (

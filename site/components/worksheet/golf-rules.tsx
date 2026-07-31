@@ -73,6 +73,11 @@ export function GolfRules({ course }: GolfRulesProps) {
             Move in one straight line: N, NE, E, SE, S, SW, W, or NW. Draw a
             line for every stroke, then circle every resolved landing point.
           </li>
+          <li>
+            A grid point belongs to whatever terrain is drawn over it. When a
+            terrain edge runs through a point&rsquo;s dot, that point counts as
+            inside the terrain.
+          </li>
           <li>Water may be crossed, but it is not a legal landing point.</li>
           <li>
             Trees are not legal landing points. Cross a tree only when the

@@ -73,7 +73,7 @@ describe("shared generation Worker lifecycle", () => {
       id: 1,
       type: "result",
       puzzleType: "golf",
-      result: { ok: true, value: [GOLF_COURSE] },
+      result: { ok: true, value: GOLF_COURSE },
     } satisfies GenerationWorkerResponse;
     const generate = vi.fn(async () => response);
     workerMocks.clientQueue.push({ generate, dispose: vi.fn() });
@@ -86,10 +86,7 @@ describe("shared generation Worker lifecycle", () => {
       identity: GOLF_IDENTITY,
     });
     expect(workerMocks.createProductionSeed).not.toHaveBeenCalled();
-    expect(result).toEqual({ ok: true, value: [GOLF_COURSE] });
-    if (result.ok) {
-      expect(result.value).toHaveLength(1);
-    }
+    expect(result).toEqual({ ok: true, value: GOLF_COURSE });
   });
 
   it.each([
@@ -156,7 +153,7 @@ describe("shared generation Worker lifecycle", () => {
               id: 1,
               type: "result",
               puzzleType: "golf",
-              result: { ok: true, value: [GOLF_COURSE] },
+              result: { ok: true, value: GOLF_COURSE },
             } satisfies GenerationWorkerResponse;
           default: {
             const unsupportedInput: never = input;
@@ -220,7 +217,7 @@ describe("shared generation Worker lifecycle", () => {
 
     await expect(
       generateGolfCourseInWorker(GOLF_IDENTITY),
-    ).resolves.toEqual({ ok: true, value: [GOLF_COURSE] });
+    ).resolves.toEqual({ ok: true, value: GOLF_COURSE });
 
     expect(
       workerMocks.createGenerationWorkerClient,

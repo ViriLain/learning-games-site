@@ -1,9 +1,14 @@
 import type { Result } from "./result";
-import { parseGolfCourseInput } from "./golf/seed";
+import {
+  buildGolfCourseIdentity,
+  isCompleteCourseCode,
+  parseGolfCourseInput,
+} from "./golf/seed";
 import type {
   GolfCourseIdentity,
   GolfHoleCount,
   GolfPar,
+  GolfSeedFailure,
 } from "./golf/types";
 
 export interface ValidationError<Field extends string = string> {
@@ -288,6 +293,30 @@ export function validateKenKenSelection(
   };
 }
 
+const MALFORMED_COURSE_CODE_MESSAGE =
+  "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.";
+
+/**
+ * `wasCourseCode` matters because the same parser failure means different things
+ * to the reader: someone who pasted a course code needs to hear about the code,
+ * not about seed-text length rules.
+ */
+function describeGolfSeedFailure(
+  failure: GolfSeedFailure,
+  wasCourseCode: boolean,
+): string {
+  switch (failure.code) {
+    case "unsupported_version":
+      return `This course code was made by Golf generator version ${failure.generatorVersion}, which this app cannot build. Use a version 1 code or a plain seed.`;
+    case "malformed_course_code":
+      return MALFORMED_COURSE_CODE_MESSAGE;
+    case "invalid_seed":
+      return wasCourseCode
+        ? MALFORMED_COURSE_CODE_MESSAGE
+        : "Seed must be 1 to 64 characters with no line breaks or control characters.";
+  }
+}
+
 export function validateGolfSelection(
   input?: unknown,
 ): Result<
@@ -299,17 +328,21 @@ export function validateGolfSelection(
   const seed =
     typeof selection.seed === "string" ? selection.seed : undefined;
 
-  const parsedSeed =
-    seed === undefined ? undefined : parseGolfCourseInput(seed, 3, 1);
-  const parsedSeedWithSecondFallback =
-    seed === undefined ? undefined : parseGolfCourseInput(seed, 5, 9);
-
-  if (
-    parsedSeed?.ok &&
-    parsedSeedWithSecondFallback?.ok &&
-    parsedSeed.value.courseCode === parsedSeedWithSecondFallback.value.courseCode
-  ) {
-    return { ok: true, value: parsedSeed.value };
+  // A complete course code carries its own par and hole count, so the selected
+  // ones are irrelevant and must not be validated.
+  if (seed !== undefined && isCompleteCourseCode(seed)) {
+    const parsed = parseGolfCourseInput(seed, 3, 1);
+    return parsed.ok
+      ? { ok: true, value: parsed.value }
+      : {
+          ok: false,
+          error: [
+            {
+              field: "seed",
+              message: describeGolfSeedFailure(parsed.error, true),
+            },
+          ],
+        };
   }
 
   const par = parseGolfPar(selection.par);
@@ -325,10 +358,14 @@ export function validateGolfSelection(
     });
   }
 
-  if (parsedSeed === undefined || !parsedSeed.ok) {
+  const parsedSeed =
+    seed === undefined ? undefined : parseGolfCourseInput(seed, 3, 1);
+  if (parsedSeed === undefined) {
+    errors.push({ field: "seed", message: "Seed must be text." });
+  } else if (!parsedSeed.ok) {
     errors.push({
       field: "seed",
-      message: "Seed must be a valid course code or seed text.",
+      message: describeGolfSeedFailure(parsedSeed.error, false),
     });
   }
 
@@ -336,21 +373,16 @@ export function validateGolfSelection(
     errors.length > 0 ||
     par === undefined ||
     holeCount === undefined ||
-    seed === undefined
+    parsedSeed === undefined ||
+    !parsedSeed.ok
   ) {
     return { ok: false, error: errors };
   }
 
-  const courseIdentity = parseGolfCourseInput(seed, par, holeCount);
-  return courseIdentity.ok
-    ? { ok: true, value: courseIdentity.value }
-    : {
-        ok: false,
-        error: [
-          {
-            field: "seed",
-            message: "Seed must be a valid course code or seed text.",
-          },
-        ],
-      };
+  // `parsedSeed` already proved the seed valid, and validity does not depend on
+  // par or hole count, so this re-targets it instead of parsing a third time.
+  return {
+    ok: true,
+    value: buildGolfCourseIdentity(parsedSeed.value.seed, par, holeCount),
+  };
 }

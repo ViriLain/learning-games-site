@@ -360,16 +360,14 @@ describe("KenKen generator flow", () => {
     ).toHaveFocus();
   });
 
-  it("lets unexpected generator defects reach an error boundary unchanged", async () => {
-    const defect = new Error("broken KenKen generator invariant");
+  it("keeps the form on screen when the generator never returns a result", async () => {
     const onCaught = vi.fn();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     render(
       <TestErrorBoundary onCaught={onCaught}>
         <KenKenScreen
           generateBatch={() => {
-            throw defect;
+            throw new Error("Puzzle generation Worker timed out.");
           }}
         />
       </TestErrorBoundary>,
@@ -377,9 +375,16 @@ describe("KenKen generator flow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    await waitFor(() => expect(onCaught).toHaveBeenCalled());
-    expect(onCaught.mock.calls[0][0]).toBe(defect);
-    expect(screen.getByRole("alert")).toHaveTextContent("Route error boundary");
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Puzzle generation Worker timed out.",
+      ),
+    );
+    expect(onCaught).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Generate worksheet" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
 

@@ -18,6 +18,13 @@ import type {
 
 export const GOLF_GRID_MARGIN = 24;
 export const GOLF_GRID_STEP = 32;
+/**
+ * Grid points are a uniform lattice, so they render as one tiled pattern rather
+ * than one circle per point. Offsetting the tile by half a step puts the
+ * tile-centred dot on `GOLF_GRID_MARGIN + n * GOLF_GRID_STEP`, which is exactly
+ * where `gridCoordinate` places everything else.
+ */
+export const GOLF_GRID_PATTERN_OFFSET = GOLF_GRID_MARGIN - GOLF_GRID_STEP / 2;
 /** Hard cap for presentation work; generated Golf holes currently stay at or below 425. */
 export const GOLF_MAX_GRID_POINTS = 10_000;
 
@@ -104,7 +111,6 @@ export interface GolfHolePresentation {
   readonly spatialSummary: string;
   readonly description: string;
   readonly viewBox: GolfViewBoxPresentation;
-  readonly gridPoints: readonly GolfPointPresentation[];
   readonly terrainPatches: readonly GolfTerrainPatchPresentation[];
   readonly tee: GolfPointPresentation;
   readonly hole: GolfPointPresentation;
@@ -133,6 +139,15 @@ export interface GolfStrokePresentation {
   readonly description: string;
 }
 
+/**
+ * Every coordinate in the description and the answer key is meaningless without
+ * this, so it is part of the announced description rather than decoration on
+ * the label layer.
+ */
+const GOLF_COORDINATE_ORIGIN_LABEL =
+  "Grid coordinates; A1 is bottom left. Column letters increase east (right) " +
+  "and row numbers increase north (up).";
+
 const GOLF_MARKER_SIZES: GolfMarkerSizesPresentation = Object.freeze({
   gridDot: 2,
   slope: 6,
@@ -151,16 +166,6 @@ export function buildGolfHolePresentation(
   const viewBoxHeight = gridExtent(hole.height);
   const point = (coordinate: GolfCoordinate) =>
     mapPoint(hole.height, coordinate);
-
-  const gridPoints = Array.from({ length: hole.height }, (_, row) =>
-    Array.from({ length: hole.width }, (_, column) => {
-      const coordinate = { column, row };
-      return {
-        key: `grid-${formatGolfCoordinate(coordinate)}`,
-        ...point(coordinate),
-      };
-    }),
-  ).flat();
 
   const terrainPatches = hole.terrainPatches
     .map((patch, index) => ({ patch, index }))
@@ -219,19 +224,18 @@ export function buildGolfHolePresentation(
     title: `Hole ${hole.holeNumber}, Par ${hole.par}`,
     intro,
     spatialSummary,
-    description: `${intro} ${spatialSummary}`,
+    description: `${intro} ${GOLF_COORDINATE_ORIGIN_LABEL} ${spatialSummary}`,
     viewBox: {
       width: viewBoxWidth,
       height: viewBoxHeight,
       value: `0 0 ${viewBoxWidth} ${viewBoxHeight}`,
     },
-    gridPoints,
     terrainPatches,
     tee,
     hole: target,
     trees,
     slopes,
-    coordinateOriginLabel: "Grid coordinates; A1 is bottom left.",
+    coordinateOriginLabel: GOLF_COORDINATE_ORIGIN_LABEL,
     coordinateLabels,
     markerSizes: GOLF_MARKER_SIZES,
     routeSegments,
@@ -519,13 +523,48 @@ function buildRouteSegments(
       requested,
       end,
       points,
-      numberX: end.x,
-      numberY: end.y,
+      ...routeNumberAnchor(points, end, stroke.completesHole),
     };
     start = end;
     startCoordinate = legalStroke.resolvedLanding;
     return segment;
   });
+}
+
+/**
+ * A completing stroke resolves onto the hole, so its number would print on top
+ * of the filled cup marker. Nudge that one number half a grid step
+ * perpendicular to the leg that arrives at it; every other number stays on its
+ * landing point.
+ */
+function routeNumberAnchor(
+  points: readonly GolfPointPresentation[],
+  end: GolfPointPresentation,
+  completesHole: boolean,
+): { readonly numberX: number; readonly numberY: number } {
+  const onLanding = { numberX: end.x, numberY: end.y };
+  if (!completesHole) {
+    return onLanding;
+  }
+
+  const from = points.at(-2);
+  const to = points.at(-1);
+  if (from === undefined || to === undefined) {
+    return onLanding;
+  }
+
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+  const length = Math.hypot(deltaX, deltaY);
+  if (length === 0) {
+    return onLanding;
+  }
+
+  const offset = GOLF_GRID_STEP / 2;
+  return {
+    numberX: Math.round(end.x - (deltaY / length) * offset),
+    numberY: Math.round(end.y + (deltaX / length) * offset),
+  };
 }
 
 function strokesMatch(first: GolfStroke, second: GolfStroke): boolean {

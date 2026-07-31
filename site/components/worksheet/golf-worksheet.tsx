@@ -68,13 +68,14 @@ export function GolfWorksheet({
       <section aria-label="Printable Golf holes" className="printable-puzzles">
         {course.holes.map((hole) => (
           <article
-            className={`worksheet-puzzle golf-hole-page golf-hole-page--${hole.holeNumber} golf-hole-page--par-${hole.par}`}
+            aria-labelledby={`golf-hole-page-${hole.holeNumber}-title`}
+            className={`golf-hole-page golf-hole-page--${hole.holeNumber} golf-hole-page--par-${hole.par}`}
             data-print-page={`golf-hole-${hole.holeNumber}`}
             id={`golf-hole-page-${hole.holeNumber}`}
             key={hole.holeNumber}
           >
             <header className="golf-hole-page__heading">
-              <h2>
+              <h2 id={`golf-hole-page-${hole.holeNumber}-title`}>
                 Hole {hole.holeNumber} · Par {hole.par}
               </h2>
               <dl className="golf-hole-page__metadata">

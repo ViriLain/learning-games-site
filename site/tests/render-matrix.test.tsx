@@ -63,11 +63,19 @@ const GOLF_RENDER_CASES: readonly GolfRenderCase[] = GOLF_PARS.flatMap((par) =>
   ),
 );
 
-const GOLF_GRID_POINT_COUNTS: Readonly<Record<GolfPar, number>> = {
-  3: 13 * 17,
-  4: 15 * 21,
-  5: 17 * 25,
-};
+/**
+ * Grid points tile as one pattern, so the covered lattice is verified through
+ * the rect that carries it rather than by counting elements.
+ */
+function expectGridLattice(map: Element, par: GolfPar): void {
+  const { width, height } = GOLF_DIMENSIONS[par];
+  const dots = map.querySelector(".golf-map__grid-dots");
+
+  expect(dots).not.toBeNull();
+  expect(dots?.getAttribute("width")).toBe(String(24 * 2 + (width - 1) * 32));
+  expect(dots?.getAttribute("height")).toBe(String(24 * 2 + (height - 1) * 32));
+  expect(map.querySelectorAll("pattern .golf-map__grid-dot")).toHaveLength(1);
+}
 
 const GOLF_DIMENSIONS: Readonly<
   Record<GolfPar, Readonly<{ width: number; height: number }>>
@@ -323,18 +331,14 @@ function renderGolfCase(testCase: GolfRenderCase): void {
       "svg.golf-map:not(.golf-map--compact)",
     );
     expect(maps).toHaveLength(1);
-    expect(maps[0].querySelectorAll(".golf-map__grid-dot")).toHaveLength(
-      GOLF_GRID_POINT_COUNTS[testCase.par],
-    );
+    expectGridLattice(maps[0], testCase.par);
     expect(course.holes[index].solution).toHaveLength(testCase.par);
   }
   for (const page of answerPages) {
     expectGolfIdentity(page, course);
     const maps = page.querySelectorAll("svg.golf-map.golf-map--compact");
     expect(maps).toHaveLength(1);
-    expect(maps[0].querySelectorAll(".golf-map__grid-dot")).toHaveLength(
-      GOLF_GRID_POINT_COUNTS[testCase.par],
-    );
+    expectGridLattice(maps[0], testCase.par);
     expect(maps[0].querySelectorAll(".golf-map__route-segment")).toHaveLength(
       testCase.par,
     );

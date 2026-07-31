@@ -62,8 +62,8 @@ export function SymbolGridScreen({
     generator.state.status === "generating"
       ? "Generating puzzle batch."
       : generator.state.status === "ready"
-        ? `Puzzle batch generated. ${generator.state.worksheets.length} ${
-            generator.state.worksheets.length === 1 ? "puzzle" : "puzzles"
+        ? `Puzzle batch generated. ${generator.state.output.length} ${
+            generator.state.output.length === 1 ? "puzzle" : "puzzles"
           } generated. ${
             generator.state.settings.includeAnswerKey
               ? "Answer-key preference saved."
@@ -136,6 +136,34 @@ export function SymbolGridScreen({
               </section>
             ) : null}
 
+            {generator.state.status === "unavailable" ? (
+              <section className="status-card status-card--error" role="alert">
+                <p className="eyebrow">The puzzle builder is not responding.</p>
+                <h2>Puzzle could not be built</h2>
+                <p>{generator.state.error.message}</p>
+                <p>
+                  Your settings are still here. Trying again usually clears
+                  this.
+                </p>
+                <div className="status-actions">
+                  <button
+                    className="generator-button"
+                    onClick={generator.retry}
+                    type="button"
+                  >
+                    Try again
+                  </button>
+                  <button
+                    className="text-button"
+                    onClick={generator.reset}
+                    type="button"
+                  >
+                    Adjust settings
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
             {generator.state.status === "failed" ? (
               <section className="status-card status-card--error" role="alert">
                 <p className="eyebrow">The random draw got stubborn.</p>
@@ -168,7 +196,7 @@ export function SymbolGridScreen({
           headingRef={worksheetHeadingRef}
           includeAnswerKey={generator.state.settings.includeAnswerKey}
           onNewWorksheet={generator.reset}
-          puzzles={generator.state.worksheets}
+          puzzles={generator.state.output}
         />
       ) : null}
     </section>

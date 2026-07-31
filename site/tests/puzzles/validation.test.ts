@@ -347,10 +347,50 @@ describe("validateGolfSelection", () => {
     "g2-p4-h6:family-night",
     "g1-p4-h6:",
     "g999999999999999999999999999999-p4-h6:family-night",
-  ])("maps unsupported or malformed course code %s to seed", (seed) => {
-    expect(validateGolfSelection({ ...validGolfSelection, seed })).toEqual({
+  ])("reports %s as an unusable course code", (seed) => {
+    const result = validateGolfSelection({ ...validGolfSelection, seed });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      return;
+    }
+    expect(result.error).toHaveLength(1);
+    expect(result.error[0].field).toBe("seed");
+    expect(result.error[0].message).not.toBe(
+      "Seed must be 1 to 64 characters with no line breaks or control characters.",
+    );
+  });
+
+  it("names the unsupported generator version instead of blaming the seed", () => {
+    expect(
+      validateGolfSelection({
+        ...validGolfSelection,
+        seed: "g2-p4-h6:family-night",
+      }),
+    ).toEqual({
       ok: false,
-      error: [{ field: "seed", message: "Seed must be a valid course code or seed text." }],
+      error: [
+        {
+          field: "seed",
+          message:
+            "This course code was made by Golf generator version 2, which this app cannot build. Use a version 1 code or a plain seed.",
+        },
+      ],
+    });
+  });
+
+  it("distinguishes a malformed course code from ordinary seed text", () => {
+    expect(
+      validateGolfSelection({ ...validGolfSelection, seed: "g1-p4-h6:" }),
+    ).toEqual({
+      ok: false,
+      error: [
+        {
+          field: "seed",
+          message:
+            "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.",
+        },
+      ],
     });
   });
 
@@ -362,7 +402,10 @@ describe("validateGolfSelection", () => {
         error: [
           {
             field: "seed",
-            message: "Seed must be a valid course code or seed text.",
+            message:
+              typeof seed === "string"
+                ? "Seed must be 1 to 64 characters with no line breaks or control characters."
+                : "Seed must be text.",
           },
         ],
       });
@@ -382,7 +425,7 @@ describe("validateGolfSelection", () => {
           },
           {
             field: "seed",
-            message: "Seed must be a valid course code or seed text.",
+            message: "Seed must be text.",
           },
         ],
       });
@@ -402,7 +445,8 @@ describe("validateGolfSelection", () => {
         },
         {
           field: "seed",
-          message: "Seed must be a valid course code or seed text.",
+          message:
+            "Seed must be 1 to 64 characters with no line breaks or control characters.",
         },
       ],
     });

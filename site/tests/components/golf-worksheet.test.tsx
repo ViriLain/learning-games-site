@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GolfAnswerKey } from "../../components/worksheet/golf-answer-key";
 import { GolfRules } from "../../components/worksheet/golf-rules";
-import { GolfScorecard } from "../../components/worksheet/golf-scorecard";
 import { GolfWorksheet } from "../../components/worksheet/golf-worksheet";
 import type {
   GolfCourse,
@@ -291,117 +290,6 @@ describe("GolfRules", () => {
   });
 });
 
-describe("GolfScorecard validation", () => {
-  it("rejects an unsupported course par before printing a scorecard", () => {
-    const malformed = {
-      ...fixtureCourse(1),
-      par: 2,
-    } as unknown as GolfCourse;
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course par must be 3, 4, or 5.",
-    );
-  });
-
-  it("rejects an unsupported hole count before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holeCount: 2,
-      holes: course.holes.slice(0, 2),
-    } as unknown as GolfCourse;
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course hole count must be 1, 3, 6, or 9.",
-    );
-  });
-
-  it("rejects non-array holes before printing a scorecard", () => {
-    const malformed = {
-      ...fixtureCourse(1),
-      holes: null,
-    } as unknown as GolfCourse;
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course holes must be an array.",
-    );
-  });
-
-  it("rejects sparse holes before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: Array<GolfHole>(course.holeCount),
-    };
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course holes must be a dense array.",
-    );
-  });
-
-  it("rejects an explicit missing hole before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: course.holes.map((hole, index) =>
-        index === 1 ? undefined : hole,
-      ),
-    } as unknown as GolfCourse;
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course hole 2 must be an object.",
-    );
-  });
-
-  it("rejects a holes/count length mismatch before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: course.holes.slice(0, 1),
-    };
-
-    expectScorecardRejection(
-      malformed,
-      "A Golf course must contain the number of holes in its identity.",
-    );
-  });
-
-  it("rejects duplicate or nonsequential hole numbering before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: course.holes.map((hole, index) =>
-        index === 1 ? { ...hole, holeNumber: 1 } : hole,
-      ),
-    };
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course hole 2 must have holeNumber 2.",
-    );
-  });
-
-  it("rejects a hole par mismatch before printing a scorecard", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: course.holes.map((hole, index) =>
-        index === 0 ? { ...hole, par: 5 as const } : hole,
-      ),
-    };
-
-    expectScorecardRejection(
-      malformed,
-      "Golf course hole 1 par must match course par.",
-    );
-  });
-});
-
 describe("GolfWorksheet", () => {
   it("keeps the complete course identity in the ready worksheet heading", () => {
     const course = fixtureCourse();
@@ -676,29 +564,6 @@ describe("GolfWorksheet", () => {
     }
   });
 
-  it("validates direct Golf answer-key course data before rendering pages", () => {
-    const course = fixtureCourse(3);
-    const malformed = {
-      ...course,
-      holes: course.holes.map((hole, index) =>
-        index === 1 ? { ...hole, holeNumber: 1 } : hole,
-      ),
-    };
-    const container = document.createElement("div");
-    document.body.appendChild(container);
-
-    try {
-      expect(() =>
-        render(
-          <GolfAnswerKey course={malformed} visible={false} />,
-          { container },
-        ),
-      ).toThrow("Golf course hole 2 must have holeNumber 2.");
-      expect(container.querySelector("[data-print-page]")).toBeNull();
-    } finally {
-      container.remove();
-    }
-  });
 
   it.each([
     ["empty", []],
@@ -1094,7 +959,17 @@ describe("GolfWorksheet", () => {
     );
 
     expect(printCss).toMatch(
-      /\.worksheet-view:has\(> \.golf-rules-page\) > \.worksheet-heading,\s*\.worksheet-view:has\(> \.golf-rules-page\) > \.worksheet-controls\s*\{[^}]*display:\s*none\s*!important/,
+      /\.worksheet-view--golf > \.worksheet-heading,\s*\.worksheet-view--golf > \.worksheet-controls\s*\{[^}]*display:\s*none\s*!important/,
+    );
+    // Golf is selected by its own modifier class, not by sniffing for a child.
+    expect(printCss).not.toMatch(/:has\(/);
+    // A filled polyline paints its implicitly closed polygon over the map.
+    expect(printCss).toMatch(
+      /\.golf-map__route-segment polyline\s*\{[^}]*fill:\s*none\s*!important/,
+    );
+    // The digit keeps its white halo so it stays readable on the hole cup.
+    expect(printCss).toMatch(
+      /\.golf-map__route-segment text\s*\{[^}]*stroke:\s*#fff\s*!important/,
     );
     expect(printCss).toMatch(
       /\.golf-print-page,\s*\.golf-hole-page,\s*\.golf-answer-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*7\.25in;[^}]*height:\s*10in;[^}]*break-inside:\s*avoid;[^}]*page-break-inside:\s*avoid/,
@@ -1131,25 +1006,6 @@ describe("GolfWorksheet", () => {
     );
   });
 });
-
-function expectScorecardRejection(
-  course: GolfCourse,
-  message: string,
-): void {
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-
-  try {
-    expect(() =>
-      render(<GolfScorecard course={course} />, { container }),
-    ).toThrow(message);
-    expect(
-      container.querySelector('[data-print-page="golf-scorecard"]'),
-    ).toBeNull();
-  } finally {
-    container.remove();
-  }
-}
 
 function expectAnswerKeyRejection(
   course: GolfCourse,

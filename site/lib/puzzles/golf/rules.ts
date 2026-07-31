@@ -1,8 +1,10 @@
 import {
+  OPPOSITE_DIRECTIONS,
   isInBounds,
   sameCoordinate,
   slopeAt,
   terrainAt,
+  translate,
   treeAt,
 } from "./terrain";
 import type {
@@ -39,30 +41,6 @@ interface StrokeResolution {
   readonly completesHole: boolean;
 }
 
-const DIRECTION_DELTAS: Readonly<
-  Record<GolfDirection, Readonly<GolfCoordinate>>
-> = {
-  N: { column: 0, row: 1 },
-  NE: { column: 1, row: 1 },
-  E: { column: 1, row: 0 },
-  SE: { column: 1, row: -1 },
-  S: { column: 0, row: -1 },
-  SW: { column: -1, row: -1 },
-  W: { column: -1, row: 0 },
-  NW: { column: -1, row: 1 },
-};
-
-const OPPOSITE_DIRECTIONS: Readonly<Record<GolfDirection, GolfDirection>> = {
-  N: "S",
-  NE: "SW",
-  E: "W",
-  SE: "NW",
-  S: "N",
-  SW: "NE",
-  W: "E",
-  NW: "SE",
-};
-
 const SPEED_DISTANCES: Readonly<
   Record<PlayableTerrain, Readonly<Partial<Record<GolfClub, number>>>>
 > = {
@@ -83,9 +61,15 @@ const DICE_TERRAIN_MODIFIERS: Readonly<
   water: 0,
 };
 
+/**
+ * Legal Speed Golf strokes from `from`, in fixed club-then-direction order so
+ * shortest-route search stays deterministic. Pass `clubs` to search a subset;
+ * callers that only need putts avoid enumerating drivers and irons.
+ */
 export function enumerateSpeedGolfStrokes(
   layout: GolfHoleLayout,
   from: GolfCoordinate,
+  clubs: readonly GolfClub[] = GOLF_CLUB_ORDER,
 ): readonly GolfStroke[] {
   const startTerrain = playableStartTerrain(layout, from);
   if (startTerrain === null) {
@@ -93,7 +77,7 @@ export function enumerateSpeedGolfStrokes(
   }
 
   const strokes: GolfStroke[] = [];
-  for (const club of GOLF_CLUB_ORDER) {
+  for (const club of clubs) {
     const requestedDistance = SPEED_DISTANCES[startTerrain][club];
     if (requestedDistance === undefined) {
       continue;
@@ -118,7 +102,7 @@ export function enumerateSpeedGolfStrokes(
     }
   }
 
-  return deduplicateStrokes(strokes);
+  return strokes;
 }
 
 export function enumerateDiceGolfStrokes(
@@ -170,7 +154,7 @@ export function enumerateDiceGolfStrokes(
     }
   }
 
-  return deduplicateStrokes(strokes);
+  return strokes;
 }
 
 function playableStartTerrain(
@@ -197,7 +181,7 @@ function resolveStroke(
   direction: GolfDirection,
   requestedDistance: number,
 ): StrokeResolution | null {
-  const requestedLanding = move(from, direction, requestedDistance);
+  const requestedLanding = translate(from, direction, requestedDistance);
   if (requestedLanding === null) {
     return null;
   }
@@ -243,7 +227,7 @@ function resolveStroke(
     };
   }
 
-  const forcedLanding = move(requestedLanding, slope.direction, 1);
+  const forcedLanding = translate(requestedLanding, slope.direction, 1);
   if (forcedLanding === null) {
     return null;
   }
@@ -288,7 +272,7 @@ function crossesTree(
   distance: number,
 ): boolean {
   for (let step = 1; step < distance; step += 1) {
-    const coordinate = move(from, direction, step);
+    const coordinate = translate(from, direction, step);
     if (coordinate === null) {
       return false;
     }
@@ -311,7 +295,7 @@ function completionAt(
   }
 
   if (distance > 0) {
-    const beforeLanding = move(landing, oppositeDirection(direction), 1);
+    const beforeLanding = translate(landing, oppositeDirection(direction), 1);
     if (beforeLanding !== null && sameCoordinate(beforeLanding, hole)) {
       return { overshoot: true, completesHole: true };
     }
@@ -320,36 +304,6 @@ function completionAt(
   return null;
 }
 
-function move(
-  from: GolfCoordinate,
-  direction: GolfDirection,
-  distance: number,
-): GolfCoordinate | null {
-  const delta = DIRECTION_DELTAS[direction];
-  const column = from.column + delta.column * distance;
-  const row = from.row + delta.row * distance;
-
-  if (!Number.isSafeInteger(column) || !Number.isSafeInteger(row)) {
-    return null;
-  }
-
-  return { column, row };
-}
-
 function oppositeDirection(direction: GolfDirection): GolfDirection {
   return OPPOSITE_DIRECTIONS[direction];
-}
-
-function deduplicateStrokes<T extends GolfStroke | GolfDiceStroke>(
-  strokes: readonly T[],
-): readonly T[] {
-  const seen = new Set<string>();
-  return strokes.filter((stroke) => {
-    const key = JSON.stringify(stroke);
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
 }

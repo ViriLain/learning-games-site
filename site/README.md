@@ -66,8 +66,32 @@ complete code overrides the selected par and hole count with the values
 embedded in the code. Leaving the field blank creates a seed such as
 `golf-1a2b3c4d`.
 
+The current rewritten generator is the first released `g1`/version 1 baseline.
+Canonical three-hole courses are fingerprinted in the test suite, so future
+algorithm changes that alter course output must use a new generator version
+and retain versioned dispatch for `g1`. Existing `g1` course codes must never
+silently change meaning.
+
 Seeds are trimmed and NFC-normalized. They preserve case and internal spaces,
 must contain no control characters, and are limited to 64 Unicode code points.
+
+A course code whose generator version is not 1 is reported as an unsupported
+version rather than silently falling back to the current generator, and a value
+that carries a complete code prefix but is otherwise malformed is reported as a
+bad code rather than as bad seed text.
+
+### When generation fails
+
+Each hole is searched for up to 250 candidate layouts, and a whole course is
+also bounded by a wall-clock budget so a slow device cannot stall the page.
+The two failures are reported differently because only one of them is worth
+retrying:
+
+- **Search exhausted** — deterministic in the seed, par, and hole count, so the
+  same request always fails the same way. The worksheet screen offers only
+  "Adjust settings".
+- **Ran out of time** — depends on device speed, not on the seed, so the screen
+  offers "Try again".
 
 ### Print and accessibility
 
@@ -95,6 +119,37 @@ npm test
 rendered-route checks. Render coverage includes a separate 24-case Golf matrix
 across par, hole count, and answer-key choices; the canonical Symbol Grid and
 KenKen matrix remains 48 cases.
+
+### Generation benchmark
+
+The generation benchmark exercises the same module Worker used by the app:
+
+```bash
+npm run bench:build
+npm run bench:serve -- --host 127.0.0.1
+```
+
+Open the preview URL and wait for `#benchmark-results` to report
+`data-status="pass"`. The JSON includes each workload's deterministic base
+identity or preset/count details, P95 and maximum round-trip times, threshold
+checks, and generation failures. Every Golf warm-up and sample derives a
+distinct deterministic seed and matching complete course code from that base
+identity.
+
+**Run it in an ordinary browser.** The benchmark calibrates the host engine
+before timing anything and reports the factor under `engineCalibration`.
+Instrumented and automation-driven browsers execute plain integer JavaScript
+roughly 40x slower than a release engine, which turns every threshold into a
+false failure. A run on an engine more than 4x slower than the reference
+reports `data-status="inconclusive"` rather than `"fail"`, because its latency
+numbers say nothing about what a user experiences.
+
+Golf coverage includes one-hole Par 3, 4, and 5 courses plus a nine-hole Par 5
+worst case. One-hole Golf workloads require P95 at most 150 ms and every sample
+at most 400 ms. The nine-hole workload requires P95 at most 500 ms and every
+sample at most 1,500 ms. Existing Symbol Grid and KenKen thresholds remain
+75 ms P95 for count one, 100 ms P95 for Expert count four, and 200 ms for every
+sample.
 
 The project keeps the vinext/Vite worker build and `.openai/hosting.json` Sites
 configuration. The hosting declaration intentionally leaves D1 and R2 unset.

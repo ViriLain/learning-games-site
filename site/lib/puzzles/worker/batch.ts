@@ -90,7 +90,7 @@ export async function generateKenKenBatchInWorker(
 
 export async function generateGolfCourseInWorker(
   identity: GolfCourseIdentity,
-): Promise<Result<readonly GolfCourse[], GolfGenerationFailure>> {
+): Promise<Result<GolfCourse, GolfGenerationFailure>> {
   const response = await generateWithSharedClient({
     puzzleType: "golf",
     identity,

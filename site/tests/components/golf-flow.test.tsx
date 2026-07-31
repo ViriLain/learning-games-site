@@ -6,12 +6,9 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ErrorInfo, ReactNode } from "react";
-import { Component } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import GolfPage, { metadata as golfMetadata } from "../../app/golf/page";
@@ -102,7 +99,7 @@ function fixtureCourse(
 function renderScreen(overrides: Partial<GolfScreenProps> = {}) {
   const generateCourse = vi.fn((identity: GolfCourseIdentity) => ({
     ok: true as const,
-    value: [fixtureCourse(identity)],
+    value: fixtureCourse(identity),
   }));
 
   render(
@@ -318,7 +315,7 @@ describe("Golf generator flow", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("locks a typed retry exhaustion, retries its exact identity, then clears it for adjustment", async () => {
+  it("offers no retry for a deterministic exhaustion and clears it for adjustment", async () => {
     const user = userEvent.setup();
     const failure: GolfGenerationFailure = {
       code: "retry_exhausted",
@@ -331,10 +328,9 @@ describe("Golf generator flow", () => {
     const generateCourse = vi
       .fn()
       .mockResolvedValueOnce({ ok: false, error: failure })
-      .mockResolvedValueOnce({ ok: false, error: failure })
       .mockImplementation((identity: GolfCourseIdentity) => ({
         ok: true,
-        value: [fixtureCourse(identity)],
+        value: fixtureCourse(identity),
       }));
     render(
       <GolfScreen
@@ -356,6 +352,13 @@ describe("Golf generator flow", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Hole 2");
     expect(screen.getByRole("alert")).toHaveTextContent(failure.seed);
+    // Generation is deterministic in the identity, so replaying it is pointless.
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /will fail the same way every time/i,
+    );
+    expect(
+      screen.queryByRole("button", { name: /try (same course|again)/i }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Par 5" })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "3" })).toBeDisabled();
     expect(
@@ -364,20 +367,6 @@ describe("Golf generator flow", () => {
     expect(
       screen.getByRole("button", { name: "Generate worksheet" }),
     ).toBeDisabled();
-
-    await user.click(screen.getByRole("button", { name: "Try same course" }));
-    await screen.findByRole("heading", { name: "Course needs another try" });
-    expect(generateCourse).toHaveBeenCalledTimes(2);
-    expect(generateCourse.mock.calls[0][0]).toEqual(
-      generateCourse.mock.calls[1][0],
-    );
-    expect(generateCourse.mock.calls[1][0]).toEqual({
-      generatorVersion: 1,
-      par: 5,
-      holeCount: 3,
-      seed: failure.seed,
-      courseCode: "g1-p5-h3:retry-seed",
-    });
 
     await user.click(screen.getByRole("button", { name: "Adjust settings" }));
     expect(
@@ -396,70 +385,51 @@ describe("Golf generator flow", () => {
     await screen.findByRole("heading", {
       name: "Golf course · Par 5 · 3 holes",
     });
-    expect(generateCourse).toHaveBeenCalledTimes(3);
-    expect(generateCourse.mock.calls[2][0]).toMatchObject({
+    expect(generateCourse).toHaveBeenCalledTimes(2);
+    expect(generateCourse.mock.calls[1][0]).toMatchObject({
       seed: "golf-after-adjustment",
       courseCode: "g1-p5-h3:golf-after-adjustment",
     });
   });
 
-  it.each([
-    ["zero", []],
-    ["sparse one-slot", Array<GolfCourse>(1)],
-    ["undefined one-slot", [undefined] as unknown as readonly GolfCourse[]],
-    ["two", [fixtureCourse(), fixtureCourse()]],
-  ])("rejects a successful %s-course result at the route boundary", async (
-    _case,
-    value,
-  ) => {
-    const defect = vi.fn();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <TestErrorBoundary onCaught={defect}>
-        <GolfScreen
-          generateCourse={() => ({ ok: true, value })}
-        />
-      </TestErrorBoundary>,
-    );
+  it("retries the same identity after a transient time-budget failure", async () => {
+    const user = userEvent.setup();
+    const failure: GolfGenerationFailure = {
+      code: "time_budget_exhausted",
+      seed: "slow-seed",
+      holeNumber: 2,
+      par: 4,
+      attempts: 37,
+      elapsedMs: 6_001,
+      message: "Golf hole 2 at Par 4 ran out of time after 37 attempts.",
+    };
+    const generateCourse = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: failure })
+      .mockImplementation((identity: GolfCourseIdentity) => ({
+        ok: true,
+        value: fixtureCourse(identity),
+      }));
+    render(<GolfScreen generateCourse={generateCourse} />);
 
-    fireEvent.change(
+    await user.type(
       screen.getByRole("textbox", { name: /optional seed/i }),
-      { target: { value: IDENTITY.seed } },
+      failure.seed,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Generate worksheet" }));
+    await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
-    await waitFor(() => expect(defect).toHaveBeenCalledOnce());
-    expect(defect.mock.calls[0][0]).toBeInstanceOf(RangeError);
-    expect(defect.mock.calls[0][0]).toHaveProperty(
-      "message",
-      "Golf generation must return exactly one course.",
+    expect(
+      await screen.findByRole("heading", { name: "Course needs another try" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/ran out of time/i);
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", {
+      name: "Golf course · Par 4 · 1 hole",
+    });
+    expect(generateCourse).toHaveBeenCalledTimes(2);
+    expect(generateCourse.mock.calls[0][0]).toEqual(
+      generateCourse.mock.calls[1][0],
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Route error boundary");
   });
 });
-
-class TestErrorBoundary extends Component<
-  Readonly<{
-    children: ReactNode;
-    onCaught: (error: Error, info: ErrorInfo) => void;
-  }>,
-  { failed: boolean }
-> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    this.props.onCaught(error, info);
-  }
-
-  render() {
-    return this.state.failed ? (
-      <p role="alert">Route error boundary</p>
-    ) : (
-      this.props.children
-    );
-  }
-}

@@ -19,24 +19,12 @@ import { generateGolfCourseInWorker } from "../../lib/puzzles/worker/batch";
 export type GenerateGolfCourse = (
   identity: GolfCourseIdentity,
 ) =>
-  | Result<readonly GolfCourse[], GolfGenerationFailure>
-  | Promise<Result<readonly GolfCourse[], GolfGenerationFailure>>;
+  | Result<GolfCourse, GolfGenerationFailure>
+  | Promise<Result<GolfCourse, GolfGenerationFailure>>;
 
 export interface GolfScreenProps {
   readonly createSeed?: () => string;
   readonly generateCourse?: GenerateGolfCourse;
-}
-
-function requireOneCourse(
-  result: Result<readonly GolfCourse[], GolfGenerationFailure>,
-): Result<readonly GolfCourse[], GolfGenerationFailure> {
-  const course: GolfCourse | undefined = result.ok
-    ? result.value[0]
-    : undefined;
-  if (result.ok && (result.value.length !== 1 || course === undefined)) {
-    throw new RangeError("Golf generation must return exactly one course.");
-  }
-  return result;
 }
 
 export function GolfScreen({
@@ -44,12 +32,14 @@ export function GolfScreen({
   generateCourse,
 }: GolfScreenProps = {}) {
   const generateRequest = useCallback(
-    async (request: GolfWorksheetRequest) => {
-      const result = await (
-        generateCourse ?? generateGolfCourseInWorker
-      )(request.identity);
-      return requireOneCourse(result);
-    },
+    (
+      request: GolfWorksheetRequest,
+    ):
+      | Result<GolfCourse, GolfGenerationFailure>
+      | Promise<Result<GolfCourse, GolfGenerationFailure>> =>
+      (generateCourse ?? generateGolfCourseInWorker)(
+        request.identity,
+      ),
     [generateCourse],
   );
   const generator = useWorksheetGenerator({
@@ -78,8 +68,8 @@ export function GolfScreen({
     generator.state.status === "generating"
       ? "Generating Golf course."
       : generator.state.status === "ready"
-        ? `Golf course generated. ${generator.state.worksheets[0].holeCount} ${
-            generator.state.worksheets[0].holeCount === 1 ? "hole" : "holes"
+        ? `Golf course generated. ${generator.state.output.holeCount} ${
+            generator.state.output.holeCount === 1 ? "hole" : "holes"
           } generated. ${
             generator.state.settings.includeAnswerKey
               ? "Answer-key preference saved."
@@ -154,14 +144,14 @@ export function GolfScreen({
               </section>
             ) : null}
 
-            {generator.state.status === "failed" ? (
+            {generator.state.status === "unavailable" ? (
               <section className="status-card status-card--error" role="alert">
-                <p className="eyebrow">This seed exhausted its search.</p>
-                <h2>Course needs another try</h2>
+                <p className="eyebrow">The course builder is not responding.</p>
+                <h2>Course could not be built</h2>
                 <p>{generator.state.error.message}</p>
                 <p>
-                  Hole {generator.state.error.holeNumber} could not be built
-                  from seed <code>{generator.state.error.seed}</code>.
+                  Your settings are still here. Trying again usually clears
+                  this.
                 </p>
                 <div className="status-actions">
                   <button
@@ -169,10 +159,58 @@ export function GolfScreen({
                     onClick={generator.retry}
                     type="button"
                   >
-                    Try same course
+                    Try again
                   </button>
                   <button
                     className="text-button"
+                    onClick={generator.reset}
+                    type="button"
+                  >
+                    Adjust settings
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+            {generator.state.status === "failed" ? (
+              <section className="status-card status-card--error" role="alert">
+                <p className="eyebrow">
+                  {generator.state.error.code === "time_budget_exhausted"
+                    ? "This course ran out of time."
+                    : "This seed exhausted its search."}
+                </p>
+                <h2>Course needs another try</h2>
+                <p>
+                  Hole {generator.state.error.holeNumber} could not be built
+                  from seed <code>{generator.state.error.seed}</code>.
+                </p>
+                {generator.state.error.code === "time_budget_exhausted" ? (
+                  <p>
+                    Generation stopped early to keep the page responsive.
+                    Trying again may work.
+                  </p>
+                ) : (
+                  <p>
+                    Courses are built from the seed, so this seed will fail the
+                    same way every time. Change the seed, par, or hole count.
+                  </p>
+                )}
+                <div className="status-actions">
+                  {generator.state.error.code === "time_budget_exhausted" ? (
+                    <button
+                      className="generator-button"
+                      onClick={generator.retry}
+                      type="button"
+                    >
+                      Try again
+                    </button>
+                  ) : null}
+                  <button
+                    className={
+                      generator.state.error.code === "time_budget_exhausted"
+                        ? "text-button"
+                        : "generator-button"
+                    }
                     onClick={generator.reset}
                     type="button"
                   >
@@ -187,7 +225,7 @@ export function GolfScreen({
 
       {generator.state.status === "ready" ? (
         <GolfWorksheet
-          course={generator.state.worksheets[0]}
+          course={generator.state.output}
           headingRef={worksheetHeadingRef}
           includeAnswerKey={generator.state.settings.includeAnswerKey}
           onNewWorksheet={generator.reset}

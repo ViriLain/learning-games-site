@@ -12,6 +12,7 @@ import {
 } from "../../components/worksheet/golf-map";
 import {
   GOLF_GRID_MARGIN,
+  GOLF_GRID_PATTERN_OFFSET,
   GOLF_GRID_STEP,
   GOLF_MAX_GRID_POINTS,
   buildGolfHolePresentation,
@@ -130,35 +131,43 @@ describe("buildGolfHolePresentation", () => {
         GOLF_GRID_MARGIN * 2 + 3 * GOLF_GRID_STEP
       }`,
     });
-    expect(
-      presentation.gridPoints.map(({ coordinateLabel, x, y }) => ({
-        coordinateLabel,
-        x,
-        y,
-      })),
-    ).toEqual(
-      Array.from({ length: 4 }, (_, row) =>
-        Array.from({ length: 10 }, (_, column) => ({
-          coordinateLabel: `${String.fromCharCode(65 + column)}${row + 1}`,
-          x: GOLF_GRID_MARGIN + column * GOLF_GRID_STEP,
-          y: GOLF_GRID_MARGIN + (3 - row) * GOLF_GRID_STEP,
-        })),
-      ).flat(),
+    expect(presentation.markerSizes.gridDot).toBeGreaterThan(0);
+  });
+
+  it("registers the tiled grid dots on the same lattice as every marker", () => {
+    // Grid points render as one tiled pattern rather than one element per
+    // point, so the lattice invariant lives in the rendered tile: the tile's
+    // translate plus the dot's centre must land on GOLF_GRID_MARGIN, which is
+    // where tee, hole, trees, slopes and edge labels are placed.
+    const markup = renderToStaticMarkup(
+      createElement(GolfMap, { hole: fixtureHole(), id: "lattice" }),
     );
-    expect(presentation.gridPoints.slice(0, 11).map((point) => point.key)).toEqual(
-      [
-        "grid-A1",
-        "grid-B1",
-        "grid-C1",
-        "grid-D1",
-        "grid-E1",
-        "grid-F1",
-        "grid-G1",
-        "grid-H1",
-        "grid-I1",
-        "grid-J1",
-        "grid-A2",
-      ],
+
+    const transform = /patternTransform="translate\((-?\d+) (-?\d+)\)"/u.exec(
+      markup,
+    );
+    const dot =
+      /<circle class="golf-map__grid-dot" cx="(-?\d+)" cy="(-?\d+)"/u.exec(
+        markup,
+      );
+    const tile = /id="lattice-grid-pattern" width="(\d+)" height="(\d+)"/u.exec(
+      markup,
+    );
+
+    expect(transform).not.toBeNull();
+    expect(dot).not.toBeNull();
+    expect(tile).not.toBeNull();
+
+    expect(Number(tile?.[1])).toBe(GOLF_GRID_STEP);
+    expect(Number(tile?.[2])).toBe(GOLF_GRID_STEP);
+    expect(Number(transform?.[1]) + Number(dot?.[1])).toBe(GOLF_GRID_MARGIN);
+    expect(Number(transform?.[2]) + Number(dot?.[2])).toBe(GOLF_GRID_MARGIN);
+    expect(Number(transform?.[1])).toBe(GOLF_GRID_PATTERN_OFFSET);
+
+    // The dot rect has to cover the whole board or the lattice stops early.
+    const presentation = buildGolfHolePresentation(fixtureHole());
+    expect(markup).toContain(
+      `<rect class="golf-map__grid-dots" x="0" y="0" width="${presentation.viewBox.width}" height="${presentation.viewBox.height}"`,
     );
   });
 
@@ -273,7 +282,13 @@ describe("buildGolfHolePresentation", () => {
     expect(columns.length).toBeLessThanOrEqual(6);
     expect(rows.length).toBeLessThanOrEqual(6);
     expect(presentation.coordinateOriginLabel).toBe(
-      "Grid coordinates; A1 is bottom left.",
+      "Grid coordinates; A1 is bottom left. Column letters increase east " +
+        "(right) and row numbers increase north (up).",
+    );
+    // The origin statement is what makes every other coordinate readable, so
+    // it has to be inside the announced description, not just a field.
+    expect(presentation.description).toContain(
+      presentation.coordinateOriginLabel,
     );
   });
 
@@ -324,11 +339,45 @@ describe("buildGolfHolePresentation", () => {
           expect.objectContaining({ coordinateLabel: "D1" }),
           expect.objectContaining({ coordinateLabel: "G1" }),
         ],
+        // Stroke 2 holes out, so its number steps off the cup marker.
         numberX: GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP,
-        numberY: GOLF_GRID_MARGIN,
+        numberY: GOLF_GRID_MARGIN + GOLF_GRID_STEP / 2,
       },
     ]);
     expect(JSON.stringify(route)).toBe(snapshot);
+  });
+
+  it("keeps the completing stroke's number off the hole marker", () => {
+    const hole = routeHole();
+    const first = legalStroke(
+      hole,
+      hole.tee,
+      (stroke) => stroke.club === "iron" && stroke.direction === "E",
+    );
+    const second = legalStroke(
+      hole,
+      first.resolvedLanding,
+      (stroke) => stroke.club === "iron" && stroke.direction === "E",
+    );
+
+    const presentation = buildGolfHolePresentation(hole, [first, second]);
+    const [approach, completing] = presentation.routeSegments;
+
+    expect(second.completesHole).toBe(true);
+    // A non-completing stroke's number stays on its landing point.
+    expect(approach.numberX).toBe(approach.end.x);
+    expect(approach.numberY).toBe(approach.end.y);
+    // The completing one would otherwise print on top of the filled cup.
+    expect([completing.numberX, completing.numberY]).not.toEqual([
+      presentation.hole.x,
+      presentation.hole.y,
+    ]);
+    expect(
+      Math.hypot(
+        completing.numberX - presentation.hole.x,
+        completing.numberY - presentation.hole.y,
+      ),
+    ).toBe(GOLF_GRID_STEP / 2);
   });
 
   it("renders a valid slope bend through the requested point to the forced landing", () => {
@@ -387,7 +436,7 @@ describe("buildGolfHolePresentation", () => {
     ]);
     expect(segment.end.coordinateLabel).toBe("G1");
     expect(segment.numberX).toBe(GOLF_GRID_MARGIN + 6 * GOLF_GRID_STEP);
-    expect(segment.numberY).toBe(GOLF_GRID_MARGIN);
+    expect(segment.numberY).toBe(GOLF_GRID_MARGIN + GOLF_GRID_STEP / 2);
   });
 
   it("renders a valid direct overshoot beyond the negative grid edge", () => {
@@ -632,6 +681,7 @@ describe("buildGolfHolePresentation", () => {
     expect(presentation.title).toBe("Hole 7, Par 4");
     expect(presentation.description).toBe(
       "Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes. " +
+        "Grid coordinates; A1 is bottom left. Column letters increase east (right) and row numbers increase north (up). " +
         "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
         "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
         "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
@@ -896,6 +946,7 @@ describe("GolfMap", () => {
     );
     expect(markup).toContain(
       '<desc id="seventh-hole-description">Hole 7, Par 4. 10 by 4 grid. Tee at A1. Hole at J4. 2 trees. 8 slopes. ' +
+        "Grid coordinates; A1 is bottom left. Column letters increase east (right) and row numbers increase north (up). " +
         "Terrain: fairway E1, C2, D2, E2, F2, G2, E3; " +
         "sand H2, G3, H3, I3, H4; water B2, A3, B3, C3, B4. " +
         "Rough is every remaining unlisted grid point. Trees: C2, H1. " +
@@ -915,7 +966,9 @@ describe("GolfMap", () => {
     );
     expect(layerPositions.every((position) => position >= 0)).toBe(true);
     expect(layerPositions).toEqual([...layerPositions].sort((a, b) => a - b));
-    expect(markup.indexOf('class="golf-map__grid-dot"')).toBeGreaterThan(
+    // Grid points must paint above terrain: the tiled rect, not the pattern
+    // definition in <defs>, is what carries the draw order.
+    expect(markup.indexOf('class="golf-map__grid-dots"')).toBeGreaterThan(
       markup.lastIndexOf('class="golf-map__terrain-pattern '),
     );
 
@@ -931,7 +984,8 @@ describe("GolfMap", () => {
     expect(markup).toContain('class="golf-map__sand-hatch"');
     expect(markup).toContain('class="golf-map__water-wave"');
 
-    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
+    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(1);
+    expect(markup).toContain('fill="url(#seventh-hole-grid-pattern)"');
     expect(markup.match(/class="golf-map__tree"/g)).toHaveLength(2);
     expect(markup.match(/class="golf-map__slope"/g)).toHaveLength(8);
     expect(markup).toContain('class="golf-map__marker golf-map__marker--tee"');
@@ -947,8 +1001,11 @@ describe("GolfMap", () => {
     expect(markup).toContain('data-marker-size="13"');
     expect(markup).toContain('data-marker-size="8"');
     expect(markup).toContain('data-marker-size="7"');
-    expect(markup).toContain(
-      'class="golf-map__coordinate-label-layer" aria-label="Grid coordinates; A1 is bottom left."',
+    // `role="img"` makes the subtree presentational, so an aria-label here
+    // would never be announced. The origin statement belongs in <desc>.
+    expect(markup).toContain('class="golf-map__coordinate-label-layer"');
+    expect(markup).not.toMatch(
+      /coordinate-label-layer[^>]*aria-label/u,
     );
     expect(markup).toContain(
       'class="golf-map__coordinate-label golf-map__coordinate-label--column">A</text>',
@@ -1015,7 +1072,7 @@ describe("GolfMap", () => {
       (match) => match[1],
     );
 
-    expect(ids).toHaveLength(9 * 6);
+    expect(ids).toHaveLength(9 * 7);
     expect(new Set(ids)).toHaveProperty("size", ids.length);
     expect(labelledBy).toHaveLength(9);
     for (const references of labelledBy) {
@@ -1081,7 +1138,8 @@ describe("GolfMap", () => {
     );
 
     expect(markup).toContain('class="golf-map golf-map--compact"');
-    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(40);
+    expect(markup.match(/class="golf-map__grid-dot"/g)).toHaveLength(1);
+    expect(markup).toContain('fill="url(#compact-hole-grid-pattern)"');
     expect(markup.match(/class="golf-map__tree"/g)).toHaveLength(2);
     expect(markup.match(/class="golf-map__slope"/g)).toHaveLength(8);
     expect(markup).toContain("golf-map__marker--tee");

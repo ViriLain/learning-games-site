@@ -135,13 +135,10 @@ describe("puzzle generation Worker boundary", () => {
       first.puzzleType === "golf" &&
       first.result.ok
     ) {
-      expect(first.result.value).toHaveLength(1);
-      expect(first.result.value[0]).toMatchObject(GOLF_IDENTITY);
-      expect(first.result.value[0].holes).toHaveLength(
-        GOLF_IDENTITY.holeCount,
-      );
+      expect(first.result.value).toMatchObject(GOLF_IDENTITY);
+      expect(first.result.value.holes).toHaveLength(GOLF_IDENTITY.holeCount);
       expect(
-        first.result.value[0].holes.every(
+        first.result.value.holes.every(
           (hole) => hole.par === GOLF_IDENTITY.par,
         ),
       ).toBe(true);

@@ -1,5 +1,6 @@
 import type {
   GolfCoordinate,
+  GolfDirection,
   GolfHoleLayout,
   GolfSlope,
   GolfTerrain,
@@ -12,6 +13,59 @@ const TERRAIN_PRECEDENCE: Readonly<Record<GolfTerrain, number>> = {
   sand: 2,
   water: 3,
 };
+
+export const DIRECTION_DELTAS: Readonly<
+  Record<GolfDirection, Readonly<GolfCoordinate>>
+> = {
+  N: { column: 0, row: 1 },
+  NE: { column: 1, row: 1 },
+  E: { column: 1, row: 0 },
+  SE: { column: 1, row: -1 },
+  S: { column: 0, row: -1 },
+  SW: { column: -1, row: -1 },
+  W: { column: -1, row: 0 },
+  NW: { column: -1, row: 1 },
+};
+
+export const OPPOSITE_DIRECTIONS: Readonly<
+  Record<GolfDirection, GolfDirection>
+> = {
+  N: "S",
+  NE: "SW",
+  E: "W",
+  SE: "NW",
+  S: "N",
+  SW: "NE",
+  W: "E",
+  NW: "SE",
+};
+
+/** Steps `distance` grid points along `direction`; null when the result overflows. */
+export function translate(
+  from: GolfCoordinate,
+  direction: GolfDirection,
+  distance: number,
+): GolfCoordinate | null {
+  const delta = DIRECTION_DELTAS[direction];
+  const column = from.column + delta.column * distance;
+  const row = from.row + delta.row * distance;
+
+  if (!Number.isSafeInteger(column) || !Number.isSafeInteger(row)) {
+    return null;
+  }
+
+  return { column, row };
+}
+
+export function chebyshevDistance(
+  first: GolfCoordinate,
+  second: GolfCoordinate,
+): number {
+  return Math.max(
+    Math.abs(first.column - second.column),
+    Math.abs(first.row - second.row),
+  );
+}
 
 export function coordinateKey(coordinate: GolfCoordinate): string {
   assertCoordinate(coordinate);
@@ -76,6 +130,17 @@ export function terrainAt(
     return "tee";
   }
 
+  return ordinaryTerrainAt(layout, coordinate);
+}
+
+/**
+ * Terrain ignoring the tee's special starting state. Generation and validation
+ * need the underlying surface; gameplay needs `terrainAt`.
+ */
+export function ordinaryTerrainAt(
+  layout: Pick<GolfHoleLayout, "terrainPatches">,
+  coordinate: GolfCoordinate,
+): GolfTerrain {
   let terrain: GolfTerrain = "rough";
   for (const patch of layout.terrainPatches) {
     if (

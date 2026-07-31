@@ -185,12 +185,19 @@ export function GolfForm({
           <input
             aria-describedby={seedError ? "golf-seed-error" : undefined}
             aria-invalid={seedError ? true : undefined}
+            autoComplete="off"
             disabled={disabled}
             id={VALIDATION_TARGET_IDS.seed}
+            // Seeds cap at 64 code points; the extra room is the longest
+            // course-code prefix. Bounding the field keeps NFC normalization
+            // and the course-code regex off unbounded pasted input.
+            maxLength={128}
+            name="seed"
             onChange={(event) => {
               setSeed(event.target.value);
               clearError("seed");
             }}
+            spellCheck={false}
             type="text"
             value={seed}
           />

@@ -224,17 +224,17 @@
     background: #fff;
   }
 
-  .worksheet-view:has(> .golf-rules-page) > .worksheet-heading,
-  .worksheet-view:has(> .golf-rules-page) > .worksheet-controls {
+  .worksheet-view--golf > .worksheet-heading,
+  .worksheet-view--golf > .worksheet-controls {
     display: none !important;
   }
 
-  .worksheet-view:has(> .golf-rules-page) {
+  .worksheet-view--golf {
     gap: 0;
   }
 
-  .worksheet-view:has(> .golf-rules-page) > .printable-puzzles,
-  .worksheet-view:has(> .golf-rules-page) > .golf-answer-key {
+  .worksheet-view--golf > .printable-puzzles,
+  .worksheet-view--golf > .golf-answer-key {
     width: auto;
     max-width: none;
     margin: 0;
@@ -580,10 +580,23 @@
     fill: #000 !important;
   }
 
-  .golf-map__route-segment polyline,
+  /*
+   * A polyline fills its implicitly closed polygon, so a filled route paints a
+   * black wedge over the map wherever a slope roll adds a third vertex.
+   */
+  .golf-map__route-segment polyline {
+    fill: none !important;
+    stroke: #000 !important;
+  }
+
+  /*
+   * The digit keeps its white halo in print: `paint-order: stroke fill` draws
+   * the 3px stroke behind the glyph, which is what keeps the completing
+   * stroke's number legible where it sits on the black hole cup.
+   */
   .golf-map__route-segment text {
     color: #000 !important;
     fill: #000 !important;
-    stroke: #000 !important;
+    stroke: #fff !important;
   }
 }

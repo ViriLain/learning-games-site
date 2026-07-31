@@ -12,7 +12,16 @@ import {
   createGenerationWorkerClient,
   type GenerationWorkerClient,
 } from "../../lib/puzzles/worker/client";
-import { summarizeBenchmarkChecks } from "./status";
+import {
+  CALIBRATION_MAX_SLOWDOWN,
+  deriveGolfBenchmarkSampleIdentity,
+  describeEngineCalibration,
+  GOLF_BENCHMARK_WORKLOADS,
+  golfBenchmarkThresholds,
+  runCalibrationSpin,
+  summarizeBenchmarkChecks,
+  type GolfBenchmarkWorkload,
+} from "./status";
 
 const SAMPLES_PER_WORKLOAD = 100;
 const COUNT_ONE_P95_THRESHOLD_MS = 75;
@@ -32,7 +41,9 @@ type KenKenWorkload = {
   readonly count: 1 | 4;
 };
 
-type BenchmarkWorkload = SymbolGridWorkload | KenKenWorkload;
+type BatchedWorkload = SymbolGridWorkload | KenKenWorkload;
+
+type BenchmarkWorkload = BatchedWorkload | GolfBenchmarkWorkload;
 
 type BatchResult =
   | { readonly ok: true }
@@ -41,8 +52,17 @@ type BatchResult =
 interface WorkloadResult {
   readonly id: string;
   readonly type: BenchmarkWorkload["type"];
-  readonly preset: SymbolGridPresetName | KenKenPresetName;
-  readonly count: 1 | 4;
+  readonly preset?: SymbolGridPresetName | KenKenPresetName;
+  readonly count?: 1 | 4;
+  readonly identity?: GolfBenchmarkWorkload["identity"];
+  readonly details:
+    | {
+        readonly preset: SymbolGridPresetName | KenKenPresetName;
+        readonly count: 1 | 4;
+      }
+    | {
+        readonly identity: GolfBenchmarkWorkload["identity"];
+      };
   readonly sampleCount: number;
   readonly p95Ms: number;
   readonly maxMs: number;
@@ -73,6 +93,7 @@ const WORKLOADS: readonly BenchmarkWorkload[] = [
   })),
   { type: "symbol-grid", preset: "Expert", count: 4 },
   { type: "kenken", preset: "Expert", count: 4 },
+  ...GOLF_BENCHMARK_WORKLOADS,
 ];
 
 function getResultsElement(): HTMLElement {
@@ -102,7 +123,25 @@ function formatError(error: unknown) {
 }
 
 function workloadId(workload: BenchmarkWorkload) {
+  if (workload.type === "golf") {
+    return `golf-par-${workload.identity.par}-holes-${workload.identity.holeCount}`;
+  }
+
   return `${workload.type}-${workload.preset.toLowerCase()}-count-${workload.count}`;
+}
+
+function workloadDetails(workload: BenchmarkWorkload): WorkloadResult["details"] {
+  if (workload.type === "golf") {
+    return { identity: workload.identity };
+  }
+
+  return { preset: workload.preset, count: workload.count };
+}
+
+function workloadResultIdentity(workload: BenchmarkWorkload) {
+  return workload.type === "golf"
+    ? { identity: workload.identity }
+    : { preset: workload.preset, count: workload.count };
 }
 
 function benchmarkSeed(workloadIndex: number, sampleIndex: number) {
@@ -118,6 +157,50 @@ async function runBatch(
   workload: BenchmarkWorkload,
   seed: number,
 ): Promise<BatchResult> {
+  if (workload.type === "golf") {
+    const identity = deriveGolfBenchmarkSampleIdentity(
+      workload.identity,
+      seed,
+    );
+    const response = await client.generate({
+      puzzleType: workload.type,
+      identity,
+    });
+
+    if (response.type !== "result" || response.puzzleType !== "golf") {
+      return {
+        ok: false,
+        error: `${workloadId(workload)} returned an invalid Worker response.`,
+      };
+    }
+
+    if (!response.result.ok) {
+      return {
+        ok: false,
+        error: `${workloadId(workload)}: ${JSON.stringify(response.result.error)}`,
+      };
+    }
+
+    const course = response.result.value;
+    if (
+      Array.isArray(course) ||
+      course.generatorVersion !== identity.generatorVersion ||
+      course.par !== identity.par ||
+      course.holeCount !== identity.holeCount ||
+      course.seed !== identity.seed ||
+      course.courseCode !== identity.courseCode ||
+      !Array.isArray(course.holes) ||
+      course.holes.length !== identity.holeCount
+    ) {
+      return {
+        ok: false,
+        error: `${workloadId(workload)} returned an invalid singular Golf course.`,
+      };
+    }
+
+    return { ok: true };
+  }
+
   const response =
     workload.type === "symbol-grid"
       ? await client.generate({
@@ -168,9 +251,19 @@ function roundMilliseconds(value: number) {
 }
 
 function p95Threshold(workload: BenchmarkWorkload) {
+  if (workload.type === "golf") {
+    return golfBenchmarkThresholds(workload.identity.holeCount).p95;
+  }
+
   return workload.count === 1
     ? COUNT_ONE_P95_THRESHOLD_MS
     : EXPERT_COUNT_FOUR_P95_THRESHOLD_MS;
+}
+
+function maxThreshold(workload: BenchmarkWorkload) {
+  return workload.type === "golf"
+    ? golfBenchmarkThresholds(workload.identity.holeCount).max
+    : SAMPLE_MAX_THRESHOLD_MS;
 }
 
 function yieldToBrowser() {
@@ -206,6 +299,19 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
 
   await yieldToBrowser();
 
+  // Calibrate the host engine before timing anything. An instrumented or
+  // automation-driven browser runs plain integer JS ~40x slower than a release
+  // engine, which turns every threshold into a false failure; without this the
+  // report cannot tell that apart from a real latency regression.
+  runCalibrationSpin();
+  const calibrationStartedAt = performance.now();
+  runCalibrationSpin();
+  const calibration = describeEngineCalibration(
+    performance.now() - calibrationStartedAt,
+  );
+
+  await yieldToBrowser();
+
   const workloadResults: WorkloadResult[] = [];
 
   for (
@@ -236,11 +342,10 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
     const rawP95 = nearestRank(durations, PERCENTILE);
     const rawMax = Math.max(...durations);
     const requiredP95 = p95Threshold(workload);
+    const requiredMax = maxThreshold(workload);
     const checks = {
       p95: rawP95 <= requiredP95,
-      max: durations.every(
-        (duration) => duration <= SAMPLE_MAX_THRESHOLD_MS,
-      ),
+      max: durations.every((duration) => duration <= requiredMax),
       generation: failureDetails.length === 0,
     };
     const passed = checks.p95 && checks.max && checks.generation;
@@ -248,8 +353,8 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
     workloadResults.push({
       id: workloadId(workload),
       type: workload.type,
-      preset: workload.preset,
-      count: workload.count,
+      ...workloadResultIdentity(workload),
+      details: workloadDetails(workload),
       sampleCount: durations.length,
       p95Ms: roundMilliseconds(rawP95),
       maxMs: roundMilliseconds(rawMax),
@@ -257,7 +362,7 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
       failureDetails: failureDetails.slice(0, 5),
       thresholdsMs: {
         p95: requiredP95,
-        max: SAMPLE_MAX_THRESHOLD_MS,
+        max: requiredMax,
       },
       checks,
       status: passed ? "pass" : "fail",
@@ -269,7 +374,11 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
   const { computeBudgetPassed, generationPassed, benchmarkPassed } =
     summarizeBenchmarkChecks(workloadResults.map((result) => result.checks));
   const summary = {
-    status: benchmarkPassed ? "pass" : "fail",
+    status: !calibration.timingsAreMeaningful
+      ? "inconclusive"
+      : benchmarkPassed
+        ? "pass"
+        : "fail",
     computeBudgetStatus: computeBudgetPassed ? "pass" : "fail",
     releasePolicyApproval: {
       approved: generationPassed,
@@ -279,20 +388,34 @@ async function runBenchmark(workerClient: GenerationWorkerClient) {
         ? "Worker round-trip timings also pass every compute threshold."
         : "Worker fallback is active; generation stays off the main thread while wall times remain reported unchanged.",
     },
+    engineCalibration: {
+      elapsedMs: Math.round(calibration.elapsedMs),
+      slowdown: Number(calibration.slowdown.toFixed(1)),
+      maxSlowdown: CALIBRATION_MAX_SLOWDOWN,
+      timingsAreMeaningful: calibration.timingsAreMeaningful,
+      note: calibration.timingsAreMeaningful
+        ? "Host engine runs at release speed; latency numbers are comparable to a user's browser."
+        : "Host engine is far slower than a release browser (instrumented or automation-driven). Latency numbers below are NOT comparable to thresholds; re-run in an ordinary browser.",
+    },
     thresholds: {
       nearestRankPercentile: 95,
       countOneP95Ms: COUNT_ONE_P95_THRESHOLD_MS,
       expertCountFourP95Ms: EXPERT_COUNT_FOUR_P95_THRESHOLD_MS,
       everySampleMaxMs: SAMPLE_MAX_THRESHOLD_MS,
+      golf: {
+        oneHole: golfBenchmarkThresholds(1),
+        nineHole: golfBenchmarkThresholds(9),
+      },
     },
     timingPolicy: {
       warmupsPerWorkload: 1,
       samplesPerWorkload: SAMPLES_PER_WORKLOAD,
       seedCalculation: "outside the Worker round-trip timed region",
       seededRandomCreation: "inside the Worker round-trip timed region",
-      seedPolicy: "deterministic, varied by workload and sample",
+      seedPolicy:
+        "all requests vary deterministically by workload and sample; Golf derives a complete identity and matching course code for each sample",
       measuredScope:
-        "full count-1 or count-4 module Worker round trip, including generation and structured clone",
+        "full batched puzzle or singular Golf course module Worker round trip, including generation and structured clone",
     },
     worker: {
       active: true,
