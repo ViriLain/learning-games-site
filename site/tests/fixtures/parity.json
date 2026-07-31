@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "matrixRankCases": [
+    {
+      "id": "rectangular-rank-two",
+      "matrix": [
+        [1, 0, 1],
+        [0, 1, 1]
+      ],
+      "numSymbols": 3,
+      "expectedRank": 2,
+      "expectedHasFullRank": false
+    },
+    {
+      "id": "duplicate-rows",
+      "matrix": [
+        [1, 2],
+        [1, 2],
+        [2, 4]
+      ],
+      "numSymbols": 2,
+      "expectedRank": 1,
+      "expectedHasFullRank": false
+    },
+    {
+      "id": "full-column-rank",
+      "matrix": [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+        [1, 1, 1]
+      ],
+      "numSymbols": 3,
+      "expectedRank": 3,
+      "expectedHasFullRank": true
+    }
+  ],
+  "symbolGrid": {
+    "grid": [
+      [0, 0, 1],
+      [1, 1, 2],
+      [2, 2, 0]
+    ],
+    "symbolValues": [2, 5, 7],
+    "numSymbols": 3,
+    "valueMin": 1,
+    "valueMax": 9,
+    "hints": [
+      {
+        "axis": "row",
+        "index": 0,
+        "total": 9
+      },
+      {
+        "axis": "row",
+        "index": 2,
+        "total": 16
+      },
+      {
+        "axis": "col",
+        "index": 1,
+        "total": 14
+      }
+    ],
+    "expectedCoefficientMatrix": [
+      [2, 1, 0],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 1, 1],
+      [1, 1, 1],
+      [1, 1, 1]
+    ],
+    "expectedHasFullRank": true,
+    "expectedRowTotals": [9, 17, 16],
+    "expectedColumnTotals": [14, 14, 14],
+    "expectedHintLookup": {
+      "row": {
+        "0": 9,
+        "2": 16
+      },
+      "col": {
+        "1": 14
+      }
+    },
+    "expectedAnswerRows": [
+      {
+        "symbolIndex": 0,
+        "symbol": "★",
+        "color": "#ffd700",
+        "value": 2
+      },
+      {
+        "symbolIndex": 1,
+        "symbol": "♦",
+        "color": "#dc3232",
+        "value": 5
+      },
+      {
+        "symbolIndex": 2,
+        "symbol": "♠",
+        "color": "#1e64c8",
+        "value": 7
+      }
+    ]
+  },
+  "kenKen": {
+    "arithmeticTargetCases": [
+      {
+        "id": "addition",
+        "operation": "+",
+        "values": [2, 3, 4],
+        "expectedTarget": 9
+      },
+      {
+        "id": "subtraction",
+        "operation": "-",
+        "values": [7, 2],
+        "expectedTarget": 5
+      },
+      {
+        "id": "multiplication",
+        "operation": "×",
+        "values": [2, 3, 4],
+        "expectedTarget": 24
+      },
+      {
+        "id": "division",
+        "operation": "÷",
+        "values": [8, 2],
+        "expectedTarget": 4
+      },
+      {
+        "id": "non-divisible-division",
+        "operation": "÷",
+        "values": [3, 2],
+        "expectedTarget": null
+      },
+      {
+        "id": "invalid-subtraction-arity",
+        "operation": "-",
+        "values": [7, 3, 2],
+        "expectedTarget": null
+      }
+    ],
+    "assignmentCases": [
+      {
+        "id": "single-cell",
+        "grid": [[4]],
+        "cells": [[0, 0]],
+        "allowedOperations": ["+"],
+        "expectedCage": {
+          "cells": [[0, 0]],
+          "target": 4,
+          "operation": ""
+        }
+      },
+      {
+        "id": "fallback-to-addition",
+        "grid": [
+          [2, 3],
+          [3, 2]
+        ],
+        "cells": [
+          [0, 0],
+          [0, 1]
+        ],
+        "allowedOperations": ["÷"],
+        "expectedCage": {
+          "cells": [
+            [0, 0],
+            [0, 1]
+          ],
+          "target": 5,
+          "operation": "+"
+        }
+      },
+      {
+        "id": "forced-subtraction",
+        "grid": [
+          [1, 3],
+          [3, 1]
+        ],
+        "cells": [
+          [0, 0],
+          [0, 1]
+        ],
+        "allowedOperations": ["-"],
+        "expectedCage": {
+          "cells": [
+            [0, 0],
+            [0, 1]
+          ],
+          "target": 2,
+          "operation": "-"
+        }
+      },
+      {
+        "id": "forced-multiplication",
+        "grid": [
+          [1, 3],
+          [3, 1]
+        ],
+        "cells": [
+          [0, 0],
+          [0, 1]
+        ],
+        "allowedOperations": ["×"],
+        "expectedCage": {
+          "cells": [
+            [0, 0],
+            [0, 1]
+          ],
+          "target": 3,
+          "operation": "×"
+        }
+      },
+      {
+        "id": "forced-division",
+        "grid": [
+          [1, 3],
+          [3, 1]
+        ],
+        "cells": [
+          [0, 0],
+          [0, 1]
+        ],
+        "allowedOperations": ["÷"],
+        "expectedCage": {
+          "cells": [
+            [0, 0],
+            [0, 1]
+          ],
+          "target": 3,
+          "operation": "÷"
+        }
+      },
+      {
+        "id": "multi-cell-filters-binary-operations",
+        "grid": [
+          [1, 2, 3],
+          [2, 3, 1],
+          [3, 1, 2]
+        ],
+        "cells": [
+          [0, 0],
+          [0, 1],
+          [0, 2]
+        ],
+        "allowedOperations": ["-", "÷"],
+        "expectedCage": {
+          "cells": [
+            [0, 0],
+            [0, 1],
+            [0, 2]
+          ],
+          "target": 6,
+          "operation": "+"
+        }
+      }
+    ],
+    "solverCases": [
+      {
+        "id": "unique",
+        "puzzle": {
+          "size": 2,
+          "solution": [
+            [1, 2],
+            [2, 1]
+          ],
+          "cages": [
+            {
+              "cells": [[0, 0]],
+              "target": 1,
+              "operation": ""
+            },
+            {
+              "cells": [[0, 1]],
+              "target": 2,
+              "operation": ""
+            },
+            {
+              "cells": [[1, 0]],
+              "target": 2,
+              "operation": ""
+            },
+            {
+              "cells": [[1, 1]],
+              "target": 1,
+              "operation": ""
+            }
+          ]
+        },
+        "maxSolutions": 5,
+        "expectedSolutionCount": 1,
+        "expectedSolutionSet": [
+          [
+            [1, 2],
+            [2, 1]
+          ]
+        ]
+      },
+      {
+        "id": "ambiguous",
+        "puzzle": {
+          "size": 2,
+          "solution": [
+            [1, 2],
+            [2, 1]
+          ],
+          "cages": [
+            {
+              "cells": [
+                [0, 0],
+                [0, 1],
+                [1, 0],
+                [1, 1]
+              ],
+              "target": 6,
+              "operation": "+"
+            }
+          ]
+        },
+        "maxSolutions": 5,
+        "expectedSolutionCount": 2,
+        "expectedSolutionSet": [
+          [
+            [1, 2],
+            [2, 1]
+          ],
+          [
+            [2, 1],
+            [1, 2]
+          ]
+        ]
+      },
+      {
+        "id": "mixed-operations-unique",
+        "puzzle": {
+          "size": 3,
+          "solution": [
+            [1, 2, 3],
+            [2, 3, 1],
+            [3, 1, 2]
+          ],
+          "cages": [
+            {
+              "cells": [
+                [0, 0],
+                [0, 1]
+              ],
+              "target": 1,
+              "operation": "-"
+            },
+            {
+              "cells": [
+                [0, 2],
+                [1, 2]
+              ],
+              "target": 3,
+              "operation": "×"
+            },
+            {
+              "cells": [
+                [1, 1],
+                [2, 1]
+              ],
+              "target": 3,
+              "operation": "÷"
+            },
+            {
+              "cells": [
+                [1, 0],
+                [2, 0]
+              ],
+              "target": 5,
+              "operation": "+"
+            },
+            {
+              "cells": [[2, 2]],
+              "target": 2,
+              "operation": ""
+            }
+          ]
+        },
+        "maxSolutions": 5,
+        "expectedSolutionCount": 1,
+        "expectedSolutionSet": [
+          [
+            [1, 2, 3],
+            [2, 3, 1],
+            [3, 1, 2]
+          ]
+        ]
+      }
+    ],
+    "presentation": {
+      "puzzle": {
+        "size": 3,
+        "solution": [
+          [1, 2, 3],
+          [2, 3, 1],
+          [3, 1, 2]
+        ],
+        "cages": [
+          {
+            "cells": [
+              [0, 0],
+              [0, 1]
+            ],
+            "target": 3,
+            "operation": "+"
+          },
+          {
+            "cells": [
+              [0, 2],
+              [1, 2]
+            ],
+            "target": 4,
+            "operation": "+"
+          },
+          {
+            "cells": [
+              [1, 0],
+              [2, 0]
+            ],
+            "target": 5,
+            "operation": "+"
+          },
+          {
+            "cells": [
+              [1, 1],
+              [2, 1]
+            ],
+            "target": 4,
+            "operation": "+"
+          },
+          {
+            "cells": [[2, 2]],
+            "target": 2,
+            "operation": ""
+          }
+        ]
+      },
+      "expectedBorderCells": [
+        [
+          {
+            "edges": ["top", "bottom", "left"],
+            "classes": ["cage-top", "cage-bottom", "cage-left"]
+          },
+          {
+            "edges": ["top", "right", "bottom"],
+            "classes": ["cage-top", "cage-right", "cage-bottom"]
+          },
+          {
+            "edges": ["top", "right", "left"],
+            "classes": ["cage-top", "cage-right", "cage-left"]
+          }
+        ],
+        [
+          {
+            "edges": ["top", "right", "left"],
+            "classes": ["cage-top", "cage-right", "cage-left"]
+          },
+          {
+            "edges": ["top", "right", "left"],
+            "classes": ["cage-top", "cage-right", "cage-left"]
+          },
+          {
+            "edges": ["right", "bottom", "left"],
+            "classes": ["cage-right", "cage-bottom", "cage-left"]
+          }
+        ],
+        [
+          {
+            "edges": ["right", "bottom", "left"],
+            "classes": ["cage-right", "cage-bottom", "cage-left"]
+          },
+          {
+            "edges": ["right", "bottom", "left"],
+            "classes": ["cage-right", "cage-bottom", "cage-left"]
+          },
+          {
+            "edges": ["top", "right", "bottom", "left"],
+            "classes": [
+              "cage-top",
+              "cage-right",
+              "cage-bottom",
+              "cage-left"
+            ]
+          }
+        ]
+      ],
+      "expectedCageLabels": [
+        {
+          "cell": [0, 0],
+          "label": "3+"
+        },
+        {
+          "cell": [0, 2],
+          "label": "4+"
+        },
+        {
+          "cell": [1, 0],
+          "label": "5+"
+        },
+        {
+          "cell": [1, 1],
+          "label": "4+"
+        },
+        {
+          "cell": [2, 2],
+          "label": "2"
+        }
+      ]
+    }
+  }
+}

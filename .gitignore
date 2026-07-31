@@ -4,6 +4,8 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+!site/build/
+!site/build/**
 *.egg
 
 # Virtual environments
@@ -21,3 +23,7 @@ venv/
 
 # OS
 .DS_Store
+# Local AI tooling and planning artifacts
+.codex/
+AGENTS.md
+.nightshift-plan

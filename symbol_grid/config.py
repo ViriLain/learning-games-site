@@ -1,9 +1,16 @@
 from dataclasses import dataclass
 
-
 # --- Symbols & Colors ---
 
 SYMBOLS = ["★", "♦", "♠", "♣", "♥", "▲", "●", "■", "◆", "✦", "⊕", "⊗"]
+
+GRID_SIZE_MIN = 2
+GRID_SIZE_MAX = 8
+VALUE_MIN_MIN = 1
+VALUE_MIN_MAX = 50
+VALUE_MAX_MIN = 2
+VALUE_MAX_MAX = 100
+MAX_SYMBOLS = len(SYMBOLS)
 
 SYMBOL_CSS_COLORS = [
     "#ffd700",  # gold
@@ -22,6 +29,7 @@ SYMBOL_CSS_COLORS = [
 
 
 # --- Difficulty ---
+
 
 @dataclass(frozen=True)
 class DifficultyPreset:

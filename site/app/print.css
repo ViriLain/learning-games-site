@@ -1,0 +1,602 @@
+@media print {
+  @page {
+    margin: 0.5in;
+  }
+
+  :root {
+    --ink: #000;
+    --paper: #fff;
+    --paper-bright: #fff;
+  }
+
+  html,
+  body {
+    min-width: 0;
+    color: #000;
+    background: #fff !important;
+  }
+
+  .skip-link,
+  .site-header-band,
+  .back-link,
+  .site-footer,
+  .worksheet-controls,
+  .generator-configurator,
+  .generator-screen > [role="status"] {
+    display: none !important;
+  }
+
+  .generator-main {
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+
+  .generator-screen,
+  .worksheet-view,
+  .printable-puzzles,
+  .answer-key {
+    display: block;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .worksheet-heading {
+    width: 7.25in;
+    max-width: 100%;
+    block-size: var(--worksheet-heading-budget);
+    margin: 0 auto;
+    padding-bottom: 0.1in;
+    color: #000;
+  }
+
+  .worksheet-heading .eyebrow,
+  .answer-key .eyebrow {
+    display: none;
+  }
+
+  .worksheet-heading h1 {
+    font-size: 20pt;
+    letter-spacing: 0;
+  }
+
+  .worksheet-heading > p:last-child {
+    margin-top: 4pt;
+    font-size: 9pt;
+  }
+
+  .worksheet-layout,
+  .worksheet-page-group {
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .worksheet-page-group {
+    break-inside: avoid;
+  }
+
+  .worksheet-page-group + .worksheet-page-group {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .worksheet-page-group:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .worksheet-page-grid {
+    grid-template-columns: repeat(var(--worksheet-columns), minmax(0, 1fr));
+    gap: var(--worksheet-puzzle-gap) var(--worksheet-gutter);
+  }
+
+  .worksheet-puzzle,
+  .puzzle-table,
+  .symbol-grid-palette,
+  .answer-puzzle {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .worksheet-puzzle h2 {
+    display: flex;
+    block-size: var(--worksheet-puzzle-heading-budget);
+    align-items: flex-start;
+    margin: 0;
+    padding-bottom: 6pt;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  .puzzle-cell,
+  .answer-puzzle th,
+  .answer-puzzle td {
+    border-color: #000 !important;
+  }
+
+  .puzzle-cell {
+    width: var(--worksheet-cell-size);
+    height: var(--worksheet-cell-size);
+    border-width: 1.5pt;
+  }
+
+  .puzzle-hint,
+  .puzzle-hint-corner,
+  .symbol-mark,
+  .kenken-cage-label {
+    color: #000 !important;
+  }
+
+  .symbol-mark {
+    -webkit-text-stroke: 0;
+    paint-order: normal;
+    text-shadow: none;
+  }
+
+  .puzzle-hint--row,
+  .puzzle-hint--column,
+  .puzzle-hint-corner,
+  .kenken-table,
+  .kenken-table .cage-top,
+  .kenken-table .cage-right,
+  .kenken-table .cage-bottom,
+  .kenken-table .cage-left {
+    border-color: #000;
+  }
+
+  .symbol-grid-palette {
+    block-size: var(--worksheet-palette-budget);
+    margin-top: 0;
+    padding-top: 7pt;
+    overflow: hidden;
+  }
+
+  .symbol-grid-palette p {
+    margin: 0 0 0.025in;
+    font-size: 8pt;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .symbol-grid-palette ul {
+    display: grid;
+    grid-template-columns: repeat(
+      var(--worksheet-symbol-count), minmax(0, 1fr)
+    );
+    gap: 0.02in;
+    align-items: start;
+    margin: 0;
+  }
+
+  .symbol-grid-palette li {
+    display: grid;
+    min-width: 0;
+    justify-items: center;
+    gap: 0.01in;
+    font-size: 0;
+    line-height: 1;
+  }
+
+  .symbol-grid-palette li .symbol-mark {
+    font-size: 9pt;
+    line-height: 1;
+  }
+
+  .symbol-grid-palette li .symbol-value-blank {
+    display: block;
+    width: 0.18in;
+    height: 0.05in;
+    font-size: 0;
+    border-bottom: 0.75pt solid #000;
+  }
+
+  .answer-key,
+  .answer-key--screen-hidden {
+    display: block !important;
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .answer-key__heading h2 {
+    margin: 0 0 12pt;
+    font-size: 18pt;
+  }
+
+  .answer-key__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.2in;
+    margin-top: 0;
+  }
+
+  .answer-puzzle {
+    padding: 8pt;
+    border: 1.5pt solid #000;
+    background: #fff;
+  }
+
+  .worksheet-view--golf > .worksheet-heading,
+  .worksheet-view--golf > .worksheet-controls {
+    display: none !important;
+  }
+
+  .worksheet-view--golf {
+    gap: 0;
+  }
+
+  .worksheet-view--golf > .printable-puzzles,
+  .worksheet-view--golf > .golf-answer-key {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .golf-print-page,
+  .golf-hole-page,
+  .golf-answer-page {
+    box-sizing: border-box;
+    width: 7.25in;
+    max-width: 100%;
+    height: 10in;
+    margin: 0 auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .golf-hole-page,
+  .golf-scorecard-page,
+  .golf-answer-key {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .golf-answer-page + .golf-answer-page {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .golf-rules-page {
+    display: grid;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    gap: 0.09in;
+    padding: 0.18in 0.22in;
+    color: #000;
+    font-size: 8pt;
+  }
+
+  .golf-rules-page .eyebrow,
+  .golf-answer-key > .answer-key__heading {
+    display: none;
+  }
+
+  .golf-rules-page__heading h2,
+  .golf-scorecard-page__heading h2 {
+    margin: 0;
+    color: #000;
+    font-size: 18pt;
+  }
+
+  .golf-rules-page__heading > p:not(.eyebrow) {
+    margin: 2pt 0 0;
+  }
+
+  .golf-rules-page__identity,
+  .golf-scorecard-page__identity,
+  .golf-answer-page__identity {
+    gap: 2pt 12pt;
+    margin-top: 3pt;
+    color: #000;
+    font-size: 7pt;
+  }
+
+  .golf-rules-shared h3,
+  .golf-rules-mode h3 {
+    margin: 0 0 3pt;
+    font-size: 10pt;
+  }
+
+  .golf-rules-shared ul {
+    display: block;
+    margin: 0;
+    columns: 2;
+    column-gap: 0.28in;
+    font-size: 7.2pt;
+    line-height: 1.25;
+  }
+
+  .golf-rules-shared li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 2pt;
+  }
+
+  .golf-rules-modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.14in;
+  }
+
+  .golf-rules-mode {
+    padding: 6pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1pt solid #000;
+    background: #fff;
+  }
+
+  .golf-rules-mode ul {
+    gap: 2pt;
+    font-size: 7.2pt;
+    line-height: 1.25;
+  }
+
+  .golf-rules-page__answer-note {
+    padding: 4pt 6pt;
+    border-color: #000;
+    font-size: 7.2pt;
+  }
+
+  .golf-terrain-legend {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5pt;
+    align-self: end;
+  }
+
+  .golf-terrain-legend__item {
+    padding: 4pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 0.75pt solid #000;
+    background: #fff;
+  }
+
+  .golf-terrain-legend__item dt {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 3pt;
+    color: #000;
+    font-size: 7pt;
+  }
+
+  .golf-terrain-legend__item dd {
+    margin-top: 2pt;
+    font-size: 5.8pt;
+    line-height: 1.15;
+  }
+
+  .golf-terrain-legend__symbol {
+    width: 34px;
+    height: 26px;
+  }
+
+  .golf-hole-page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-items: center;
+    padding: 0.16in;
+  }
+
+  .golf-hole-page + .golf-hole-page {
+    margin-top: 0;
+  }
+
+  .golf-hole-page__heading h2 {
+    margin: 0 0 3pt;
+    color: #000;
+    font-size: 13pt;
+  }
+
+  .golf-hole-page__metadata {
+    gap: 2pt 12pt;
+    margin: 0 0 4pt;
+    color: #000;
+    font-size: 7pt;
+  }
+
+  .golf-hole-page .golf-map {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 9.35in;
+  }
+
+  .golf-scorecard-page {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0.18in;
+    padding: 0.24in;
+    overflow: visible;
+  }
+
+  .golf-scorecard {
+    width: 100%;
+    min-width: 0;
+    align-self: start;
+    color: #000;
+    background: #fff;
+    font-size: 8pt;
+  }
+
+  .golf-scorecard__scroll {
+    min-width: 0;
+    max-width: none;
+    overflow: visible;
+    contain: none;
+  }
+
+  .golf-scorecard th,
+  .golf-scorecard td {
+    padding: 5pt 3pt;
+    border: 1pt solid #000;
+  }
+
+  .golf-scorecard__write-field {
+    min-width: 0;
+  }
+
+  .golf-scorecard__mulligans {
+    gap: 5pt 12pt;
+    color: #000;
+    font-size: 8pt;
+  }
+
+  .golf-scorecard__mulligans ol {
+    gap: 10pt;
+  }
+
+  .golf-answer-key,
+  .golf-answer-key.answer-key--screen-hidden {
+    display: block !important;
+    width: 7.25in;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .golf-answer-key .answer-key__grid {
+    display: block;
+    margin: 0;
+  }
+
+  .golf-answer-page {
+    display: grid;
+    grid-template-columns: minmax(0, 3.35in) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.14in;
+    padding: 0.2in;
+    color: #000;
+  }
+
+  .golf-answer-page__heading {
+    grid-column: 1 / -1;
+  }
+
+  .golf-answer-page__heading h3 {
+    margin: 0;
+    color: #000;
+    font-size: 13pt;
+  }
+
+  .golf-answer-page__heading > p:not(.eyebrow) {
+    margin: 3pt 0 0;
+    font-size: 7pt;
+  }
+
+  .golf-answer-page .golf-map--compact {
+    width: auto;
+    max-width: 3.25in;
+    max-height: 7.8in;
+    align-self: start;
+  }
+
+  .golf-answer-page__strokes {
+    gap: 3pt;
+    align-self: start;
+    padding-left: 14pt;
+  }
+
+  .golf-answer-page__strokes li {
+    padding: 3pt;
+    border: 0.75pt solid #000;
+    color: #000;
+    background: #fff;
+    font-size: 6.5pt;
+    line-height: 1.15;
+  }
+
+  .golf-answer-page__strokes h4 {
+    margin-bottom: 2pt;
+    font-size: 7.5pt;
+  }
+
+  .golf-answer-page__strokes p {
+    margin: 1pt 0;
+  }
+
+  .golf-map__terrain-pattern,
+  .golf-terrain-swatch {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+
+  .golf-map__terrain-fill.golf-map__terrain--rough,
+  .golf-map__terrain-fill.golf-map__terrain--sand,
+  .golf-map__terrain-fill.golf-map__terrain--water,
+  .golf-map__sand-pattern-fill,
+  .golf-map__water-pattern-fill {
+    fill: #fff !important;
+  }
+
+  .golf-map__terrain-fill.golf-map__terrain--fairway,
+  .golf-map__fairway-pattern-fill {
+    fill: #d9d9d9 !important;
+  }
+
+  .golf-map__terrain-pattern {
+    stroke: #000 !important;
+  }
+
+  .golf-map__rough-texture-dot {
+    fill: #000 !important;
+    opacity: 0.42;
+  }
+
+  .golf-map__sand-hatch,
+  .golf-map__water-wave {
+    stroke: #000 !important;
+  }
+
+  .golf-map__grid-dot {
+    fill: #000 !important;
+    opacity: 1;
+  }
+
+  .golf-map__slope-caret {
+    color: #000 !important;
+  }
+
+  .golf-map__coordinate-label {
+    fill: #000 !important;
+  }
+
+  /*
+   * A polyline fills its implicitly closed polygon, so a filled route paints a
+   * black wedge over the map wherever a slope roll adds a third vertex.
+   */
+  .golf-map__route-segment polyline {
+    fill: none !important;
+    stroke: #000 !important;
+  }
+
+  /*
+   * The digit keeps its white halo in print: `paint-order: stroke fill` draws
+   * the 3px stroke behind the glyph, which is what keeps the completing
+   * stroke's number legible where it sits on the black hole cup.
+   */
+  .golf-map__route-segment text {
+    color: #000 !important;
+    fill: #000 !important;
+    stroke: #fff !important;
+  }
+}

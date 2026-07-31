@@ -1,0 +1,1897 @@
+:root {
+  --ink: #22211f;
+  --paper: #fffdf5;
+  --paper-bright: #ffffff;
+  --grid-line: rgb(82 134 151 / 0.18);
+  --grid-line-bold: rgb(82 134 151 / 0.12);
+  --blue: #4f9ddf;
+  --blue-dark: #23669e;
+  --school-blue: #254c87;
+  --header-foreground: #fffdf5;
+  --coral: #ff776d;
+  --coral-dark: #bd4038;
+  --green: #83cc97;
+  --green-dark: #176238;
+  --yellow: #ffe66d;
+  --shadow: 7px 7px 0 var(--ink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--paper);
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-line-bold) 2px, transparent 2px),
+    linear-gradient(90deg, var(--grid-line-bold) 2px, transparent 2px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-position: -2px -2px;
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 4px solid #1769aa;
+  outline-offset: 4px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 800;
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.site-shell {
+  min-height: 100vh;
+}
+
+.site-header,
+.landing-main,
+.site-footer {
+  width: min(1180px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.site-header-band {
+  border-bottom: 4px solid var(--ink);
+  color: var(--header-foreground);
+  background: var(--school-blue);
+  box-shadow: 0 6px 0 rgb(34 33 31 / 0.24);
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 18px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--header-foreground);
+  font-size: 0.82rem;
+  line-height: 1.05;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.site-header .wordmark:focus-visible {
+  outline-color: var(--yellow);
+}
+
+.wordmark > span:last-child {
+  display: grid;
+}
+
+.wordmark strong {
+  font-size: 1.18rem;
+  letter-spacing: 0.06em;
+}
+
+.wordmark__mark {
+  display: grid;
+  width: 50px;
+  height: 45px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 1rem;
+  font-weight: 900;
+  transform: rotate(-3deg);
+}
+
+.site-header__note {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.landing-main {
+  padding-block: 24px 72px;
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(230px, 0.7fr);
+  gap: clamp(32px, 6vw, 84px);
+  align-items: center;
+  padding: clamp(36px, 7vw, 78px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.hero::before,
+.hero::after {
+  position: absolute;
+  width: 78px;
+  height: 20px;
+  background: rgb(255 230 109 / 0.78);
+  content: "";
+}
+
+.hero::before {
+  top: -10px;
+  left: 12%;
+  transform: rotate(-2deg);
+}
+
+.hero::after {
+  right: 9%;
+  bottom: -10px;
+  transform: rotate(3deg);
+}
+
+.eyebrow,
+.section-heading__kicker,
+.puzzle-card__label {
+  margin: 0 0 10px;
+  color: var(--coral-dark);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero h1,
+.section-heading h2,
+.puzzle-card h3,
+.error-card h1 {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+}
+
+.hero h1 {
+  max-width: 760px;
+  font-size: clamp(2.7rem, 6.4vw, 5.7rem);
+}
+
+.hero h1 span {
+  color: var(--blue-dark);
+}
+
+.hero__lede {
+  max-width: 690px;
+  margin: 24px 0 0;
+  font-size: clamp(1rem, 1.8vw, 1.22rem);
+  font-weight: 650;
+}
+
+.hero-note {
+  padding: 28px 26px 24px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: rotate(2deg);
+}
+
+.hero-note__title {
+  margin: 0 0 14px;
+  border-bottom: 2px solid var(--ink);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.hero-note ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.5rem;
+  font-weight: 800;
+}
+
+.puzzle-picker {
+  padding-top: clamp(68px, 10vw, 112px);
+}
+
+.section-heading {
+  max-width: 680px;
+  margin-bottom: 34px;
+}
+
+.section-heading h2 {
+  font-size: clamp(2.15rem, 4vw, 3.6rem);
+}
+
+.section-heading > p:last-child {
+  margin: 12px 0 0;
+  font-weight: 650;
+}
+
+.puzzle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(26px, 4vw, 44px);
+}
+
+.puzzle-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.puzzle-card:hover {
+  box-shadow: 10px 10px 0 var(--ink);
+  transform: translate(-3px, -3px);
+}
+
+.puzzle-card__preview {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  padding: 28px;
+  border-bottom: 4px solid var(--ink);
+}
+
+.puzzle-card--coral .puzzle-card__preview {
+  background: var(--coral);
+}
+
+.puzzle-card--blue .puzzle-card__preview {
+  background: var(--blue);
+}
+
+.puzzle-card--green .puzzle-card__preview {
+  background: var(--green);
+}
+
+.puzzle-card__copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(26px, 4vw, 40px);
+}
+
+.puzzle-card--blue .puzzle-card__label {
+  color: var(--blue-dark);
+}
+
+.puzzle-card--green .puzzle-card__label {
+  color: var(--green-dark);
+}
+
+.puzzle-card h3 {
+  font-size: clamp(1.9rem, 3.2vw, 2.8rem);
+}
+
+.puzzle-card__copy > p:not(.puzzle-card__label) {
+  margin: 16px 0 28px;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.button-link {
+  display: inline-block;
+  margin-top: auto;
+  padding: 11px 16px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: var(--yellow);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.button-link:hover {
+  box-shadow: 2px 2px 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+.mini-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.55);
+}
+
+.mini-grid > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.mini-grid > span:nth-of-type(3n) {
+  border-right: 0;
+}
+
+.mini-grid > span:nth-of-type(n + 7) {
+  border-bottom: 0;
+}
+
+.mini-grid__sum {
+  position: absolute;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.mini-grid__sum--row {
+  top: 58px;
+  right: -38px;
+}
+
+.mini-grid__sum--column {
+  bottom: -25px;
+  left: 50px;
+}
+
+.mini-grid--kenken > span {
+  align-items: start;
+  justify-items: start;
+  padding: 3px;
+  font-size: 0.62rem;
+}
+
+.mini-grid--kenken > span:nth-child(1),
+.mini-grid--kenken > span:nth-child(2) {
+  border-bottom-width: 4px;
+}
+
+.mini-grid--kenken > span:nth-child(5),
+.mini-grid--kenken > span:nth-child(8) {
+  border-right-width: 4px;
+}
+
+.golf-preview {
+  width: min(180px, 100%);
+  overflow: visible;
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.55);
+}
+
+.golf-preview__terrain--fairway {
+  fill: #b6dda5;
+}
+
+.golf-preview__terrain--water {
+  fill: #79bee3;
+}
+
+.golf-preview__terrain--sand {
+  fill: #f0cd78;
+}
+
+.golf-preview__grid-dot {
+  fill: var(--ink);
+  opacity: 0.58;
+}
+
+.golf-preview__tee {
+  fill: var(--paper-bright);
+  stroke: var(--green-dark);
+  stroke-width: 4px;
+}
+
+.golf-preview__hole {
+  fill: var(--ink);
+}
+
+.golf-preview__slope {
+  fill: var(--green-dark);
+}
+
+.site-footer {
+  padding-block: 0 38px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+.error-page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 28px;
+}
+
+.error-card {
+  width: min(640px, 100%);
+  padding: clamp(32px, 7vw, 64px);
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.error-card h1 {
+  font-size: clamp(2.2rem, 6vw, 4.2rem);
+}
+
+.error-card > p:not(.eyebrow) {
+  margin: 18px 0 28px;
+  font-weight: 650;
+}
+
+.generator-main,
+.generator-footer {
+  width: min(1180px, calc(100% - 40px));
+  margin-inline: auto;
+}
+
+.generator-main {
+  padding-block: 24px 72px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  color: var(--school-blue);
+  font-weight: 900;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.generator-heading {
+  max-width: 780px;
+  margin-bottom: 34px;
+}
+
+.generator-heading h1,
+.generator-panel legend,
+.status-card h2 {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.generator-heading h1 {
+  margin: 0;
+  font-size: clamp(2.7rem, 7vw, 5.2rem);
+  letter-spacing: -0.05em;
+}
+
+.generator-heading > p:last-child {
+  max-width: 720px;
+  margin: 18px 0 0;
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+
+.generator-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.65fr);
+  gap: clamp(28px, 5vw, 56px);
+  align-items: start;
+}
+
+.generator-panel,
+.status-card {
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.generator-panel {
+  position: relative;
+  padding: clamp(28px, 5vw, 46px);
+}
+
+.panel-tab {
+  position: absolute;
+  top: -20px;
+  left: 30px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-1deg);
+}
+
+.generator-form,
+.generator-output {
+  display: grid;
+  gap: 30px;
+}
+
+.generator-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.validation-summary {
+  padding: 18px 20px;
+  border: 3px solid #79221d;
+  background: #fff0ee;
+  box-shadow: 4px 4px 0 #79221d;
+}
+
+.validation-summary h2 {
+  margin: 0 0 8px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.2rem;
+}
+
+.validation-summary ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.validation-summary a {
+  color: #79221d;
+  text-underline-offset: 3px;
+}
+
+.generator-panel legend {
+  margin-bottom: 15px;
+  padding: 0;
+  font-size: 1.18rem;
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.choice-card,
+.check-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.choice-card {
+  min-height: 88px;
+  padding: 14px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.choice-card:has(input:checked) {
+  background: #dceefe;
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+
+.choice-card input,
+.check-field input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--school-blue);
+}
+
+.choice-card span,
+.check-field span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.choice-card strong,
+.check-field strong {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1rem;
+}
+
+.choice-card small,
+.check-field small {
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.choice-card--custom {
+  grid-column: 1 / -1;
+}
+
+.custom-settings {
+  padding-top: 26px !important;
+  border-top: 3px dashed var(--blue) !important;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.number-field {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.number-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 11px;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--paper-bright);
+}
+
+.number-field input[aria-invalid="true"] {
+  border-color: var(--coral-dark);
+  background: #fff0ee;
+}
+
+.field-error {
+  color: #9e211b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.field-grid > .check-field {
+  align-self: end;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+}
+
+.worksheet-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 1fr);
+  gap: 24px;
+  align-items: end;
+  padding-top: 26px;
+  border-top: 3px dashed var(--blue);
+}
+
+.segmented-options {
+  display: flex;
+  gap: 8px;
+}
+
+.segmented-options label {
+  position: relative;
+  cursor: pointer;
+}
+
+.segmented-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.segmented-options span {
+  display: grid;
+  min-width: 50px;
+  min-height: 48px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-weight: 900;
+}
+
+.segmented-options input:checked + span {
+  background: var(--yellow);
+  transform: translate(1px, 1px);
+}
+
+.segmented-options input:focus-visible + span {
+  outline: 4px solid #1769aa;
+  outline-offset: 4px;
+}
+
+.check-field--answer {
+  min-height: 68px;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  background: #dceefe;
+}
+
+.generator-button,
+.text-button {
+  min-height: 48px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.generator-button {
+  justify-self: start;
+  padding: 11px 17px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: var(--coral);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.generator-button:hover:not(:disabled) {
+  box-shadow: 2px 2px 0 var(--ink);
+  transform: translate(2px, 2px);
+}
+
+.generator-button:disabled,
+.generator-form fieldset:disabled,
+.check-field:has(input:disabled) {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.status-card {
+  position: sticky;
+  top: 28px;
+  overflow: hidden;
+  padding: clamp(28px, 4vw, 38px);
+}
+
+.status-card h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  letter-spacing: -0.035em;
+}
+
+.status-card > p:not(.eyebrow, .status-card__stamp, .status-card__check) {
+  margin: 16px 0 0;
+  font-weight: 650;
+}
+
+.status-card--note {
+  background: var(--yellow);
+  transform: rotate(1deg);
+}
+
+.status-card__stamp,
+.status-card__check {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  margin: 0 0 22px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1rem;
+  font-weight: 900;
+  transform: rotate(-3deg);
+}
+
+.status-card--working {
+  background: #dceefe;
+}
+
+.pencil-loader {
+  width: fit-content;
+  margin-bottom: 18px;
+  font-size: 3.2rem;
+  transform: rotate(-12deg);
+}
+
+.status-card--error {
+  border-color: #79221d;
+  background: #fff0ee;
+}
+
+.status-card--ready {
+  background: #e6f7de;
+}
+
+.status-card__check {
+  border-radius: 50%;
+  color: #173f17;
+  background: #b8e7a5;
+  font-size: 2rem;
+}
+
+.ready-count {
+  font-size: 1.12rem;
+}
+
+.ready-note {
+  padding-top: 16px;
+  border-top: 2px dashed rgb(34 33 31 / 0.4);
+  font-size: 0.82rem;
+}
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 26px;
+}
+
+.status-card--ready .generator-button {
+  margin-top: 26px;
+}
+
+.text-button {
+  padding: 8px 4px;
+  border: 0;
+  color: var(--school-blue);
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.generator-footer {
+  padding-bottom: 38px;
+}
+
+.worksheet-view {
+  display: grid;
+  gap: 30px;
+}
+
+.worksheet-view--golf {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.worksheet-heading h1,
+.worksheet-puzzle h2,
+.answer-key h2,
+.answer-puzzle h3 {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.worksheet-heading h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 7vw, 4.8rem);
+  letter-spacing: -0.05em;
+}
+
+.worksheet-heading > p:last-child {
+  margin: 12px 0 0;
+  font-weight: 750;
+}
+
+.worksheet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 22px;
+  align-items: center;
+  padding: 20px 22px;
+  border: 3px solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+
+.worksheet-controls__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+}
+
+.worksheet-controls__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.worksheet-controls__answers > p {
+  max-width: 240px;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.worksheet-answer-toggle {
+  max-width: 310px;
+  padding: 9px 11px;
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+}
+
+.printable-puzzles,
+.answer-key {
+  padding: clamp(18px, 4vw, 36px);
+  overflow-x: auto;
+  border: 4px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow);
+}
+
+.worksheet-layout,
+.worksheet-page-group {
+  width: min(7.25in, 100%);
+  margin-inline: auto;
+}
+
+.worksheet-page-group + .worksheet-page-group {
+  margin-top: 0.45in;
+  padding-top: 0.35in;
+  border-top: 3px dashed var(--blue);
+}
+
+.worksheet-page-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--worksheet-columns), minmax(0, 1fr));
+  gap: 0.35in var(--worksheet-gutter);
+  align-items: start;
+}
+
+.worksheet-puzzle {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  break-inside: avoid;
+}
+
+.worksheet-puzzle h2 {
+  margin: 0 0 13px;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+}
+
+.golf-print-page,
+.golf-answer-page {
+  box-sizing: border-box;
+  width: min(7.25in, 100%);
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 28px);
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.24);
+}
+
+.golf-rules-page,
+.golf-scorecard-page {
+  display: grid;
+  gap: 18px;
+}
+
+.golf-rules-page__heading h2,
+.golf-scorecard-page__heading h2 {
+  margin: 0;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  line-height: 1.05;
+}
+
+.golf-rules-page__heading > p:not(.eyebrow) {
+  margin: 6px 0 0;
+  font-weight: 900;
+}
+
+.golf-rules-page__identity,
+.golf-scorecard-page__identity,
+.golf-answer-page__identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 10px 0 0;
+  font-size: 0.76rem;
+}
+
+.golf-rules-page__identity div,
+.golf-scorecard-page__identity div,
+.golf-answer-page__identity div {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+
+.golf-rules-page__identity dt,
+.golf-scorecard-page__identity dt,
+.golf-answer-page__identity dt {
+  font-weight: 900;
+}
+
+.golf-rules-page__identity dd,
+.golf-scorecard-page__identity dd,
+.golf-answer-page__identity dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.golf-rules-shared h3,
+.golf-rules-mode h3 {
+  margin: 0 0 8px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 1.05rem;
+}
+
+.golf-rules-shared ul,
+.golf-rules-mode ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.79rem;
+  line-height: 1.38;
+}
+
+.golf-rules-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.golf-rules-mode {
+  min-width: 0;
+  padding: 14px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.golf-rules-page__answer-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.golf-terrain-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.golf-terrain-legend__item {
+  min-width: 0;
+  padding: 9px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.golf-terrain-legend__item dt {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.golf-terrain-legend__item dd {
+  margin: 5px 0 0;
+  font-size: 0.67rem;
+  line-height: 1.3;
+}
+
+.golf-terrain-legend__symbol {
+  display: block;
+  width: 48px;
+  height: 36px;
+  overflow: visible;
+}
+
+.golf-scorecard-page {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.golf-scorecard__scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  contain: inline-size paint;
+}
+
+.golf-scorecard {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  background: var(--paper-bright);
+  font-size: 0.73rem;
+}
+
+.golf-scorecard th,
+.golf-scorecard td {
+  padding: 8px 6px;
+  border: 2px solid var(--ink);
+  text-align: center;
+}
+
+.golf-scorecard th {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-weight: 900;
+}
+
+.golf-scorecard__write-field {
+  min-width: 76px;
+}
+
+.golf-scorecard__mulligans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.golf-scorecard__mulligans p {
+  margin: 0;
+  font-weight: 900;
+}
+
+.golf-scorecard__mulligans ol {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.golf-scorecard__mulligans li {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.golf-answer-key .answer-key__grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 48px);
+}
+
+.golf-answer-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  background: var(--paper-bright);
+}
+
+.golf-answer-page__heading {
+  grid-column: 1 / -1;
+}
+
+.golf-answer-page__heading > p:not(.eyebrow) {
+  margin: 7px 0 0;
+  font-size: 0.8rem;
+}
+
+.golf-answer-page .golf-map--compact {
+  align-self: start;
+  max-width: 100%;
+}
+
+.golf-answer-page__strokes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.golf-answer-page__strokes li {
+  padding: 8px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font-size: 0.68rem;
+}
+
+.golf-answer-page__strokes h4 {
+  margin: 0 0 5px;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 0.8rem;
+}
+
+.golf-answer-page__strokes p {
+  margin: 2px 0;
+}
+
+.golf-hole-page {
+  box-sizing: border-box;
+  width: min(7.25in, 100%);
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 3px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: 5px 5px 0 rgb(34 33 31 / 0.24);
+}
+
+.golf-hole-page + .golf-hole-page {
+  margin-top: clamp(24px, 5vw, 48px);
+}
+
+.golf-hole-page__heading {
+  width: 100%;
+}
+
+.golf-hole-page__heading h2 {
+  margin-bottom: 8px;
+  font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+}
+
+.golf-hole-page__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  justify-content: center;
+  margin: 0 0 14px;
+  font-size: 0.75rem;
+}
+
+.golf-hole-page__metadata div {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+
+.golf-hole-page__metadata dt {
+  font-weight: 900;
+}
+
+.golf-hole-page__metadata dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.golf-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  color: #20251f;
+  overflow: visible;
+}
+
+.golf-hole-page--par-3 .golf-map {
+  max-width: 5.8in;
+}
+
+.golf-hole-page--par-4 .golf-map {
+  max-width: 6.55in;
+}
+
+.golf-hole-page--par-5 .golf-map {
+  max-width: 7in;
+}
+
+.golf-map--compact {
+  max-width: 4.6in;
+  max-height: 3.6in;
+}
+
+.golf-map__paper {
+  fill: #fffef9;
+  stroke: #30332e;
+  stroke-width: 2px;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--rough {
+  fill: #e2ebdc;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--fairway {
+  fill: #bcd9aa;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--sand {
+  fill: #f3d786;
+}
+
+.golf-map__terrain-fill.golf-map__terrain--water {
+  fill: #a3d2e8;
+}
+
+.golf-map__terrain-pattern {
+  stroke: #3b4d3a;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.golf-map__rough-texture-dot {
+  fill: #50634d;
+  opacity: 0.32;
+}
+
+.golf-map__fairway-pattern-fill {
+  fill: #bcd9aa;
+}
+
+.golf-map__sand-pattern-fill {
+  fill: #f3d786;
+}
+
+.golf-map__sand-hatch {
+  fill: none;
+  stroke: #765c27;
+  stroke-width: 1.2px;
+}
+
+.golf-map__water-pattern-fill {
+  fill: #a3d2e8;
+}
+
+.golf-map__water-wave {
+  fill: none;
+  stroke: #235d7c;
+  stroke-width: 1.1px;
+}
+
+.golf-map__grid-dot {
+  fill: currentColor;
+  opacity: 0.88;
+}
+
+.golf-map__coordinate-label {
+  fill: #20251f;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 8px;
+  font-weight: 900;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+.golf-map__coordinate-label--row {
+  text-anchor: end;
+}
+
+.golf-map__tree-canopy {
+  fill: #244f31;
+  stroke: #fffef9;
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+}
+
+.golf-map__tree-trunk {
+  fill: #65401f;
+  stroke: #fffef9;
+  stroke-width: 1.2px;
+  paint-order: stroke fill;
+}
+
+.golf-map__slope-caret {
+  color: #121411;
+  stroke: #fff;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.golf-map__tee-ring {
+  fill: #fffef9;
+  stroke: #173e28;
+  stroke-width: 2.4px;
+}
+
+.golf-map__tee-mark {
+  fill: none;
+  stroke: #173e28;
+  stroke-linecap: round;
+  stroke-width: 2px;
+}
+
+.golf-map__hole-cup {
+  fill: #101110;
+  stroke: #fffef9;
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+}
+
+.golf-map__hole-flag {
+  fill: #f4c842;
+  stroke: #101110;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8px;
+}
+
+.golf-map__route-segment polyline {
+  fill: none;
+  stroke: #9b2335;
+  stroke-linecap: round;
+  stroke-width: 3px;
+}
+
+.golf-map__route-segment text {
+  fill: #9b2335;
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  paint-order: stroke fill;
+  stroke: #fff;
+  stroke-width: 3px;
+  text-anchor: middle;
+}
+
+.puzzle-table {
+  border-collapse: collapse;
+  color: var(--ink);
+  background: var(--paper-bright);
+  table-layout: fixed;
+}
+
+.puzzle-cell {
+  width: var(--worksheet-cell-size);
+  height: var(--worksheet-cell-size);
+  padding: 0;
+  border: 2px solid var(--ink);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.symbol-mark {
+  font-family: "Trebuchet MS", Verdana, sans-serif;
+  font-size: calc(var(--worksheet-cell-size) * 0.48);
+  font-weight: 900;
+  line-height: 1;
+  -webkit-text-stroke: 0.075em #161616;
+  paint-order: stroke fill;
+  text-shadow:
+    0.035em 0 #161616,
+    -0.035em 0 #161616,
+    0 0.035em #161616,
+    0 -0.035em #161616;
+}
+
+.puzzle-hint,
+.puzzle-hint-corner {
+  min-width: var(--worksheet-cell-size);
+  height: calc(var(--worksheet-cell-size) * 0.65);
+  padding: 3px;
+  border: 0;
+  color: var(--school-blue);
+  font-size: calc(var(--worksheet-cell-size) * 0.27);
+  font-weight: 900;
+  text-align: center;
+}
+
+.puzzle-hint--row {
+  height: var(--worksheet-cell-size);
+  border-left: 3px solid var(--ink);
+}
+
+.puzzle-hint--column {
+  border-top: 3px solid var(--ink);
+}
+
+.puzzle-hint-corner {
+  border-top: 3px solid var(--ink);
+  border-left: 3px solid var(--ink);
+}
+
+.symbol-grid-palette {
+  width: 100%;
+  margin-top: 14px;
+  text-align: center;
+}
+
+.symbol-grid-palette p {
+  margin: 0 0 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.symbol-grid-palette ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.symbol-grid-palette li {
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.symbol-grid-palette .symbol-mark {
+  font-size: 1rem;
+}
+
+.kenken-table {
+  border: 3px solid var(--ink);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.kenken-table .puzzle-cell {
+  position: relative;
+  border: 1px solid rgb(34 33 31 / 0.5);
+}
+
+.kenken-table .cage-top {
+  border-top: 3px solid var(--ink);
+}
+
+.kenken-table .cage-right {
+  border-right: 3px solid var(--ink);
+}
+
+.kenken-table .cage-bottom {
+  border-bottom: 3px solid var(--ink);
+}
+
+.kenken-table .cage-left {
+  border-left: 3px solid var(--ink);
+}
+
+.kenken-cage-label {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: calc(var(--worksheet-cell-size) * 0.22);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.answer-key--screen-hidden {
+  display: none;
+}
+
+.answer-key__heading h2 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+}
+
+.answer-key__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 26px;
+}
+
+.answer-puzzle {
+  padding: 16px;
+  break-inside: avoid;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.answer-puzzle h3 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.answer-puzzle table {
+  border-collapse: collapse;
+}
+
+.answer-puzzle th,
+.answer-puzzle td {
+  min-width: 36px;
+  padding: 6px 9px;
+  border: 2px solid var(--ink);
+  font-weight: 900;
+  text-align: center;
+}
+
+.answer-puzzle .symbol-mark {
+  font-size: 1.15rem;
+}
+
+.kenken-answer-table {
+  width: auto;
+}
+
+@media (max-width: 1220px) {
+  .puzzle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .puzzle-card {
+    grid-template-columns: minmax(200px, 0.65fr) minmax(0, 1.35fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .puzzle-card__preview {
+    min-height: 250px;
+    border-right: 4px solid var(--ink);
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 0.45fr);
+    padding: clamp(32px, 6vw, 56px);
+  }
+
+  .generator-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .status-card {
+    position: static;
+  }
+}
+
+@media (max-width: 700px) {
+  .site-header,
+  .landing-main,
+  .site-footer,
+  .generator-main,
+  .generator-footer {
+    width: min(100% - 28px, 1180px);
+  }
+
+  .site-header {
+    align-items: flex-start;
+  }
+
+  .site-header__note {
+    max-width: 180px;
+    text-align: right;
+  }
+
+  .worksheet-page-grid,
+  .answer-key__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .worksheet-controls {
+    align-items: stretch;
+  }
+
+  .worksheet-controls__answers {
+    align-items: stretch;
+  }
+
+  .golf-hole-page {
+    padding: 12px;
+  }
+
+  .golf-hole-page__metadata {
+    justify-content: flex-start;
+  }
+
+  .golf-print-page,
+  .golf-answer-page,
+  .golf-hole-page {
+    width: 100%;
+    padding: 12px;
+    box-shadow: 3px 3px 0 rgb(34 33 31 / 0.2);
+  }
+
+  .golf-rules-modes,
+  .golf-answer-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .golf-terrain-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .golf-answer-page__heading {
+    grid-column: auto;
+  }
+
+  .golf-map {
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .landing-main {
+    padding-top: 16px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    border-width: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .hero h1 {
+    font-size: clamp(2.55rem, 13vw, 4.5rem);
+  }
+
+  .hero-note {
+    width: min(330px, 100%);
+  }
+
+  .puzzle-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border-width: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .puzzle-card__preview {
+    min-height: 220px;
+    border-right: 0;
+    border-bottom: 3px solid var(--ink);
+  }
+
+  .generator-panel,
+  .status-card {
+    border-width: 3px;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .preset-grid,
+  .field-grid,
+  .worksheet-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 430px) {
+  .site-header__note {
+    display: none;
+  }
+
+  .wordmark__mark {
+    width: 44px;
+    height: 40px;
+  }
+
+  .hero {
+    padding: 34px 24px 38px;
+  }
+
+  .puzzle-card__copy {
+    padding: 26px 23px 30px;
+  }
+
+  .generator-panel,
+  .status-card {
+    padding: 30px 22px;
+  }
+
+  .choice-card {
+    min-height: 80px;
+  }
+}
+
+@media (forced-colors: active) {
+  .golf-map__terrain-fill,
+  .golf-map__fairway-pattern-fill,
+  .golf-map__sand-pattern-fill,
+  .golf-map__water-pattern-fill {
+    fill: Canvas;
+  }
+
+  .golf-map__terrain-pattern,
+  .golf-map__sand-hatch,
+  .golf-map__water-wave {
+    stroke: CanvasText;
+  }
+
+  .golf-map__rough-texture-dot,
+  .golf-map__grid-dot {
+    fill: CanvasText;
+    opacity: 1;
+  }
+
+  .golf-map__slope-caret {
+    color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .wordmark__mark,
+  .hero-note,
+  .hero::before,
+  .hero::after {
+    transform: none;
+  }
+
+  .golf-map,
+  .golf-map * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
