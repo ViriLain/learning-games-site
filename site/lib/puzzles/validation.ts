@@ -1,4 +1,15 @@
 import type { Result } from "./result";
+import {
+  buildGolfCourseIdentity,
+  looksLikeGolfCourseCode,
+  parseGolfCourseInput,
+} from "./golf/seed";
+import type {
+  GolfCourseIdentity,
+  GolfHoleCount,
+  GolfPar,
+  GolfSeedFailure,
+} from "./golf/types";
 
 export interface ValidationError<Field extends string = string> {
   readonly field: Field;
@@ -46,8 +57,15 @@ export interface ValidatedKenKenSelection {
   readonly worksheetCount: WorksheetCount;
 }
 
+export interface GolfSelectionInput {
+  readonly par?: unknown;
+  readonly holeCount?: unknown;
+  readonly seed?: unknown;
+}
+
 type SymbolGridField = keyof SymbolGridSettingsInput;
 type KenKenSelectionField = keyof KenKenSelectionInput;
+type GolfSelectionField = keyof GolfSelectionInput;
 
 const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
@@ -86,6 +104,18 @@ function integerInRange(
 function parseWorksheetCount(value: unknown): WorksheetCount | undefined {
   const parsed = toFiniteNumber(value);
   return parsed === 1 || parsed === 2 || parsed === 4 ? parsed : undefined;
+}
+
+function parseGolfPar(value: unknown): GolfPar | undefined {
+  const parsed = toFiniteNumber(value);
+  return parsed === 3 || parsed === 4 || parsed === 5 ? parsed : undefined;
+}
+
+function parseGolfHoleCount(value: unknown): GolfHoleCount | undefined {
+  const parsed = toFiniteNumber(value);
+  return parsed === 1 || parsed === 3 || parsed === 6 || parsed === 9
+    ? parsed
+    : undefined;
 }
 
 function normalizeInput(input: unknown): Record<string, unknown> {
@@ -260,5 +290,100 @@ export function validateKenKenSelection(
   return {
     ok: true,
     value: { presetName, worksheetCount },
+  };
+}
+
+const MALFORMED_COURSE_CODE_MESSAGE =
+  "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.";
+
+/**
+ * `wasCourseCode` matters because the same parser failure means different things
+ * to the reader: someone who pasted a course code needs to hear about the code,
+ * not about seed-text length rules.
+ */
+function describeGolfSeedFailure(
+  failure: GolfSeedFailure,
+  wasCourseCode: boolean,
+): string {
+  switch (failure.code) {
+    case "unsupported_version":
+      return `This course code was made by Golf generator version ${failure.generatorVersion}, which this app cannot build. Use a version 1 code or a plain seed.`;
+    case "malformed_course_code":
+      return MALFORMED_COURSE_CODE_MESSAGE;
+    case "invalid_seed":
+      return wasCourseCode
+        ? MALFORMED_COURSE_CODE_MESSAGE
+        : "Seed must be 1 to 64 characters with no line breaks or control characters.";
+  }
+}
+
+export function validateGolfSelection(
+  input?: unknown,
+): Result<
+  GolfCourseIdentity,
+  readonly ValidationError<GolfSelectionField>[]
+> {
+  const selection = normalizeInput(input);
+  const errors: ValidationError<GolfSelectionField>[] = [];
+  const seed =
+    typeof selection.seed === "string" ? selection.seed : undefined;
+
+  // A course-code-shaped input carries (or tried to carry) its own par and hole
+  // count, so selected settings are irrelevant. Route malformed transcriptions
+  // to the code error without adding unrelated form-field errors.
+  if (seed !== undefined && looksLikeGolfCourseCode(seed)) {
+    const parsed = parseGolfCourseInput(seed, 3, 1);
+    return parsed.ok
+      ? { ok: true, value: parsed.value }
+      : {
+          ok: false,
+          error: [
+            {
+              field: "seed",
+              message: describeGolfSeedFailure(parsed.error, true),
+            },
+          ],
+        };
+  }
+
+  const par = parseGolfPar(selection.par);
+  if (par === undefined) {
+    errors.push({ field: "par", message: "Par must be 3, 4, or 5." });
+  }
+
+  const holeCount = parseGolfHoleCount(selection.holeCount);
+  if (holeCount === undefined) {
+    errors.push({
+      field: "holeCount",
+      message: "Hole count must be 1, 3, 6, or 9.",
+    });
+  }
+
+  const parsedSeed =
+    seed === undefined ? undefined : parseGolfCourseInput(seed, 3, 1);
+  if (parsedSeed === undefined) {
+    errors.push({ field: "seed", message: "Seed must be text." });
+  } else if (!parsedSeed.ok) {
+    errors.push({
+      field: "seed",
+      message: describeGolfSeedFailure(parsedSeed.error, false),
+    });
+  }
+
+  if (
+    errors.length > 0 ||
+    par === undefined ||
+    holeCount === undefined ||
+    parsedSeed === undefined ||
+    !parsedSeed.ok
+  ) {
+    return { ok: false, error: errors };
+  }
+
+  // `parsedSeed` already proved the seed valid, and validity does not depend on
+  // par or hole count, so this re-targets it instead of parsing a third time.
+  return {
+    ok: true,
+    value: buildGolfCourseIdentity(parsedSeed.value.seed, par, holeCount),
   };
 }

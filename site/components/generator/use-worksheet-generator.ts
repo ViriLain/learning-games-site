@@ -1,10 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Result } from "../../lib/puzzles/result";
 
-export type WorksheetGeneratorState<Settings, Worksheet, Failure> =
+/**
+ * The generator never produced a result: the Worker failed to load, timed out,
+ * or died. That is a different thing from `failed`, which means the generator
+ * ran and reported that it could not build this puzzle.
+ */
+export interface GeneratorUnavailable {
+  readonly message: string;
+}
+
+export type WorksheetGeneratorState<Settings, Output, Failure> =
   | {
       readonly status: "configuring";
       readonly settings: Settings | null;
@@ -16,31 +25,51 @@ export type WorksheetGeneratorState<Settings, Worksheet, Failure> =
   | {
       readonly status: "ready";
       readonly settings: Settings;
-      readonly worksheets: readonly Worksheet[];
+      readonly output: Output;
     }
   | {
       readonly status: "failed";
       readonly settings: Settings;
       readonly error: Failure;
+    }
+  | {
+      readonly status: "unavailable";
+      readonly settings: Settings;
+      readonly error: GeneratorUnavailable;
     };
 
-interface UseWorksheetGeneratorOptions<Settings, Worksheet, Failure> {
+interface UseWorksheetGeneratorOptions<Settings, Output, Failure> {
+  /** Read at invocation time, so it does not need to be memoized. */
   readonly generate: (
     settings: Settings,
   ) =>
-    | Result<readonly Worksheet[], Failure>
-    | Promise<Result<readonly Worksheet[], Failure>>;
+    | Result<Output, Failure>
+    | Promise<Result<Output, Failure>>;
+  /**
+   * Called when a generation is dropped before it settled — unmount, or a new
+   * request superseding it. Lets the owner release a shared Worker rather than
+   * leaving orphaned work queued ahead of the next request.
+   */
+  readonly onAbandon?: () => void;
 }
 
-export function useWorksheetGenerator<Settings, Worksheet, Failure>({
+export function useWorksheetGenerator<Settings, Output, Failure>({
   generate,
-}: UseWorksheetGeneratorOptions<Settings, Worksheet, Failure>) {
+  onAbandon,
+}: UseWorksheetGeneratorOptions<Settings, Output, Failure>) {
   const [state, setState] = useState<
-    WorksheetGeneratorState<Settings, Worksheet, Failure>
+    WorksheetGeneratorState<Settings, Output, Failure>
   >({ status: "configuring", settings: null });
-  const [unexpectedFailure, setUnexpectedFailure] = useState<{
-    readonly value: unknown;
-  } | null>(null);
+
+  // `generate` is read at invocation time. Depending on its identity would let
+  // an unmemoized callback cancel and restart an in-flight generation on every
+  // render. Declared before the generation effect so it syncs first.
+  const generateRef = useRef(generate);
+  const abandonRef = useRef(onAbandon);
+  useEffect(() => {
+    generateRef.current = generate;
+    abandonRef.current = onAbandon;
+  });
 
   useEffect(() => {
     if (state.status !== "generating") {
@@ -48,11 +77,13 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
     }
 
     let cancelled = false;
+    let settled = false;
     const settings = state.settings;
     const task = globalThis.setTimeout(() => {
       void Promise.resolve()
-        .then(() => generate(settings))
+        .then(() => generateRef.current(settings))
         .then((result) => {
+          settled = true;
           if (cancelled) {
             return;
           }
@@ -62,7 +93,7 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
               ? {
                   status: "ready",
                   settings,
-                  worksheets: result.value,
+                  output: result.value,
                 }
               : {
                   status: "failed",
@@ -72,17 +103,30 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
           );
         })
         .catch((error: unknown) => {
-          if (!cancelled) {
-            setUnexpectedFailure({ value: error });
+          settled = true;
+          if (cancelled) {
+            return;
           }
+
+          // Surfacing this in the screen's own status card keeps the form and
+          // its settings on screen; rethrowing would unwind to the route error
+          // boundary and replace the whole page.
+          setState({
+            status: "unavailable",
+            settings,
+            error: { message: describeUnavailable(error) },
+          });
         });
     }, 0);
 
     return () => {
       cancelled = true;
       globalThis.clearTimeout(task);
+      if (!settled) {
+        abandonRef.current?.();
+      }
     };
-  }, [generate, state]);
+  }, [state]);
 
   const start = useCallback((settings: Settings) => {
     setState({ status: "generating", settings });
@@ -90,7 +134,7 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
 
   const retry = useCallback(() => {
     setState((current) =>
-      current.status === "failed"
+      current.status === "failed" || current.status === "unavailable"
         ? { status: "generating", settings: current.settings }
         : current,
     );
@@ -103,9 +147,11 @@ export function useWorksheetGenerator<Settings, Worksheet, Failure>({
     }));
   }, []);
 
-  if (unexpectedFailure !== null) {
-    throw unexpectedFailure.value;
-  }
-
   return { state, start, retry, reset } as const;
+}
+
+function describeUnavailable(error: unknown): string {
+  return error instanceof Error && error.message !== ""
+    ? error.message
+    : "The puzzle generator stopped responding.";
 }

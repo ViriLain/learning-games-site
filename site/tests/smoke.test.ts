@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import GolfPage from "../app/golf/page";
 import parityFixtures from "./fixtures/parity.json";
 
 describe("parity fixture harness", () => {
@@ -37,5 +40,15 @@ describe("parity fixture harness", () => {
     expect(parityFixtures.kenKen.presentation.expectedBorderCells).toHaveLength(
       3,
     );
+  });
+});
+
+describe("route smoke tests", () => {
+  it("renders the Golf route initial page shell and form", () => {
+    const html = renderToStaticMarkup(createElement(GolfPage));
+
+    expect(html).toContain("Make a Golf course");
+    expect(html).toContain('class="generator-form"');
+    expect(html).toContain('href="/"');
   });
 });

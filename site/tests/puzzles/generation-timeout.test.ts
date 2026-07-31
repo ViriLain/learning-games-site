@@ -5,6 +5,11 @@ import {
   KENKEN_PRESETS,
 } from "../../lib/puzzles/kenken/config";
 import { generateKenKen } from "../../lib/puzzles/kenken/generate";
+import { generateGolfCourse } from "../../lib/puzzles/golf/generate";
+import type {
+  GolfCourseIdentity,
+  GolfPar,
+} from "../../lib/puzzles/golf/types";
 import { createSeededRandom } from "../../lib/puzzles/random";
 import {
   SYMBOL_GRID_PRESET_NAMES,
@@ -14,6 +19,9 @@ import { generateSymbolGrid } from "../../lib/puzzles/symbol-grid/generate";
 
 const PUZZLE_COUNTS = [1, 4] as const;
 const CATASTROPHIC_TIMEOUT_MS = 2_000;
+// Local nine-hole runs complete well below 100 ms. This is deliberately
+// catastrophic headroom for slower CI without weakening existing puzzle limits.
+const GOLF_CATASTROPHIC_TIMEOUT_MS = 1_500;
 
 describe("catastrophic puzzle generation timeouts", () => {
   for (const [presetIndex, presetName] of SYMBOL_GRID_PRESET_NAMES.entries()) {
@@ -56,4 +64,32 @@ describe("catastrophic puzzle generation timeouts", () => {
       );
     }
   }
+
+  for (const par of [3, 4, 5] as const) {
+    for (const holeCount of [1, 9] as const) {
+      it(
+        `generates a ${holeCount}-hole Par ${par} Golf course`,
+        () => {
+          const identity: GolfCourseIdentity = {
+            generatorVersion: 1,
+            par,
+            holeCount,
+            seed: golfTimeoutSeed(par, holeCount),
+            courseCode: `g1-p${par}-h${holeCount}:${golfTimeoutSeed(par, holeCount)}`,
+          };
+          const result = generateGolfCourse(identity);
+
+          expect(result.ok).toBe(true);
+          if (result.ok) {
+            expect(result.value.holes).toHaveLength(holeCount);
+          }
+        },
+        GOLF_CATASTROPHIC_TIMEOUT_MS,
+      );
+    }
+  }
 });
+
+function golfTimeoutSeed(par: GolfPar, holeCount: 1 | 9): string {
+  return `timeout-par-${par}-holes-${holeCount}`;
+}

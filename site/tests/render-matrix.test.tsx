@@ -3,6 +3,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { GolfWorksheet } from "../components/worksheet/golf-worksheet";
 import { KenKenWorksheet } from "../components/worksheet/kenken-worksheet";
 import { SymbolGridWorksheet } from "../components/worksheet/symbol-grid-worksheet";
 import {
@@ -16,6 +17,13 @@ import { buildSymbolGridPresentation } from "../lib/presentation/symbol-grid";
 import { KENKEN_PRESET_NAMES, KENKEN_PRESETS } from "../lib/puzzles/kenken/config";
 import { generateKenKen } from "../lib/puzzles/kenken/generate";
 import type { KenKenPuzzle } from "../lib/puzzles/kenken/types";
+import { generateGolfCourse } from "../lib/puzzles/golf/generate";
+import { parseGolfCourseInput } from "../lib/puzzles/golf/seed";
+import type {
+  GolfCourse,
+  GolfHoleCount,
+  GolfPar,
+} from "../lib/puzzles/golf/types";
 import { createSeededRandom } from "../lib/puzzles/random";
 import {
   SYMBOL_GRID_PRESET_NAMES,
@@ -34,6 +42,50 @@ import {
 
 const WORKSHEET_COUNTS = [1, 2, 4] as const satisfies readonly WorksheetCount[];
 const ANSWER_KEY_OPTIONS = [false, true] as const;
+const GOLF_PARS = [3, 4, 5] as const satisfies readonly GolfPar[];
+const GOLF_HOLE_COUNTS = [1, 3, 6, 9] as const satisfies readonly GolfHoleCount[];
+
+interface GolfRenderCase {
+  readonly par: GolfPar;
+  readonly holeCount: GolfHoleCount;
+  readonly includeAnswerKey: boolean;
+  readonly seed: string;
+}
+
+const GOLF_RENDER_CASES: readonly GolfRenderCase[] = GOLF_PARS.flatMap((par) =>
+  GOLF_HOLE_COUNTS.flatMap((holeCount) =>
+    ANSWER_KEY_OPTIONS.map((includeAnswerKey) => ({
+      par,
+      holeCount,
+      includeAnswerKey,
+      seed: `matrix-${par}-${holeCount}`,
+    })),
+  ),
+);
+
+/**
+ * Grid points tile as one pattern, so the covered lattice is verified through
+ * the rect that carries it rather than by counting elements.
+ */
+function expectGridLattice(map: Element, par: GolfPar): void {
+  const { width, height } = GOLF_DIMENSIONS[par];
+  const dots = map.querySelector(".golf-map__grid-dots");
+
+  expect(dots).not.toBeNull();
+  expect(dots?.getAttribute("width")).toBe(String(24 * 2 + (width - 1) * 32));
+  expect(dots?.getAttribute("height")).toBe(String(24 * 2 + (height - 1) * 32));
+  expect(map.querySelectorAll("pattern .golf-map__grid-dot")).toHaveLength(1);
+}
+
+const GOLF_DIMENSIONS: Readonly<
+  Record<GolfPar, Readonly<{ width: number; height: number }>>
+> = {
+  3: { width: 13, height: 17 },
+  4: { width: 15, height: 21 },
+  5: { width: 17, height: 25 },
+};
+
+const golfCourseCache = new Map<string, GolfCourse>();
 
 type CanonicalRenderCase =
   | {
@@ -157,6 +209,143 @@ function generateSymbolGridWorksheet(
 
 function textContents(elements: Iterable<Element>) {
   return Array.from(elements, (element) => element.textContent?.trim() ?? "");
+}
+
+function golfGenerationKey({
+  par,
+  holeCount,
+  seed,
+}: Pick<GolfRenderCase, "par" | "holeCount" | "seed">): string {
+  return `${par}|${holeCount}|${seed}`;
+}
+
+function golfTupleKey({
+  par,
+  holeCount,
+  includeAnswerKey,
+}: GolfRenderCase): string {
+  return `${par}|${holeCount}|${includeAnswerKey}`;
+}
+
+function generateGolfRenderCourse(testCase: GolfRenderCase): GolfCourse {
+  const parsed = parseGolfCourseInput(
+    testCase.seed,
+    testCase.par,
+    testCase.holeCount,
+  );
+  if (!parsed.ok) {
+    throw new Error(`Invalid Golf matrix seed: ${parsed.error.code}`);
+  }
+
+  const cached = golfCourseCache.get(parsed.value.courseCode);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const course = requireGenerated(
+    generateGolfCourse(parsed.value),
+    `Golf Par ${testCase.par}, ${testCase.holeCount} holes`,
+  );
+  golfCourseCache.set(parsed.value.courseCode, course);
+  return course;
+}
+
+function expectGolfIdentity(
+  page: Element,
+  course: Pick<GolfCourse, "seed" | "courseCode">,
+): void {
+  expect(textContents(page.querySelectorAll("code"))).toEqual([
+    course.seed,
+    course.courseCode,
+  ]);
+}
+
+function renderGolfCase(testCase: GolfRenderCase): void {
+  const course = generateGolfRenderCourse(testCase);
+  const { container } = render(
+    <GolfWorksheet
+      course={course}
+      includeAnswerKey={testCase.includeAnswerKey}
+      onNewWorksheet={() => undefined}
+    />,
+  );
+
+  expect(course).toMatchObject({
+    generatorVersion: 1,
+    par: testCase.par,
+    holeCount: testCase.holeCount,
+    seed: testCase.seed,
+    courseCode: `g1-p${testCase.par}-h${testCase.holeCount}:${testCase.seed}`,
+  });
+  expect(course.holes).toHaveLength(testCase.holeCount);
+  for (const [index, hole] of course.holes.entries()) {
+    expect(hole.holeNumber).toBe(index + 1);
+    expect(hole.par).toBe(testCase.par);
+    expect(hole).toMatchObject(GOLF_DIMENSIONS[testCase.par]);
+    expect(hole.solution).toHaveLength(testCase.par);
+  }
+
+  const rulesPages = container.querySelectorAll<HTMLElement>(
+    '[data-print-page="golf-rules"]',
+  );
+  const holePages = container.querySelectorAll<HTMLElement>(
+    ".golf-hole-page[data-print-page]",
+  );
+  const scorecardPages = container.querySelectorAll<HTMLElement>(
+    '[data-print-page="golf-scorecard"]',
+  );
+  const answerPages = container.querySelectorAll<HTMLElement>(
+    ".golf-answer-page[data-print-page]",
+  );
+
+  expect(rulesPages).toHaveLength(1);
+  expect(holePages).toHaveLength(testCase.holeCount);
+  expect(scorecardPages).toHaveLength(1);
+  expect(answerPages).toHaveLength(
+    testCase.includeAnswerKey ? testCase.holeCount : 0,
+  );
+  expect(container.querySelectorAll(".golf-answer-key")).toHaveLength(
+    testCase.includeAnswerKey ? 1 : 0,
+  );
+
+  const expectedPageIds = [
+    "golf-rules",
+    ...course.holes.map((hole) => `golf-hole-${hole.holeNumber}`),
+    "golf-scorecard",
+    ...(testCase.includeAnswerKey
+      ? course.holes.map((hole) => `golf-answer-${hole.holeNumber}`)
+      : []),
+  ];
+  const renderedPageIds = Array.from(
+    container.querySelectorAll<HTMLElement>("[data-print-page]"),
+    (page) => page.dataset.printPage ?? "",
+  );
+  expect(renderedPageIds).toEqual(expectedPageIds);
+  expect(new Set(renderedPageIds).size).toBe(renderedPageIds.length);
+
+  expectGolfIdentity(rulesPages[0], course);
+  expectGolfIdentity(scorecardPages[0], course);
+  for (const [index, page] of holePages.entries()) {
+    expectGolfIdentity(page, course);
+    const maps = page.querySelectorAll(
+      "svg.golf-map:not(.golf-map--compact)",
+    );
+    expect(maps).toHaveLength(1);
+    expectGridLattice(maps[0], testCase.par);
+    expect(course.holes[index].solution).toHaveLength(testCase.par);
+  }
+  for (const page of answerPages) {
+    expectGolfIdentity(page, course);
+    const maps = page.querySelectorAll("svg.golf-map.golf-map--compact");
+    expect(maps).toHaveLength(1);
+    expectGridLattice(maps[0], testCase.par);
+    expect(maps[0].querySelectorAll(".golf-map__route-segment")).toHaveLength(
+      testCase.par,
+    );
+    expect(page.querySelectorAll(".golf-answer-page__strokes > li")).toHaveLength(
+      testCase.par,
+    );
+  }
 }
 
 function renderSymbolGridCase(
@@ -439,6 +628,36 @@ describe("canonical worksheet render matrix", () => {
       );
     },
     2_000,
+  );
+});
+
+describe("Golf worksheet render matrix", () => {
+  it("contains 24 separate Golf cases without changing the canonical 48", () => {
+    const expectedKeys = GOLF_PARS.flatMap((par) =>
+      GOLF_HOLE_COUNTS.flatMap((holeCount) =>
+        ANSWER_KEY_OPTIONS.map((includeAnswerKey) =>
+          golfTupleKey({ par, holeCount, includeAnswerKey, seed: "" }),
+        ),
+      ),
+    );
+    const actualKeys = GOLF_RENDER_CASES.map(golfTupleKey);
+    const generationKeys = new Set(GOLF_RENDER_CASES.map(golfGenerationKey));
+
+    expect(CANONICAL_RENDER_MATRIX).toHaveLength(48);
+    expect(GOLF_RENDER_CASES).toHaveLength(24);
+    expect(new Set(expectedKeys).size).toBe(24);
+    expect(new Set(actualKeys).size).toBe(24);
+    expect([...actualKeys].sort()).toEqual([...expectedKeys].sort());
+    expect(generationKeys.size).toBe(12);
+    expect(new Set(GOLF_RENDER_CASES.map(({ seed }) => seed)).size).toBe(12);
+  });
+
+  it.each(GOLF_RENDER_CASES)(
+    "Par $par holes $holeCount answers $includeAnswerKey",
+    (testCase) => {
+      renderGolfCase(testCase);
+    },
+    10_000,
   );
 });
 

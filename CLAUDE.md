@@ -112,77 +112,120 @@ When evaluating code or next steps:
 
 ## Project
 
-Puzzle Worksheets — a Flask web app that generates printable math puzzle worksheets. Two puzzle types:
+Puzzle Worksheets generates printable math puzzle worksheets. The repository
+holds **two implementations**, and they are not peers:
 
-- **Symbol Grid**: Players see a grid of symbols (★, ♦, ♠, etc.), each mapped to a hidden numeric value. Row/column sum hints let the player deduce each symbol's value.
-- **KenKen**: Players fill an NxN grid with numbers 1..N (Latin square rules). Cages group adjacent cells with an arithmetic operation and target value as clues.
+- **`site/` — the maintained application.** A Next.js 16 / React 19 app
+  deployed to Cloudflare Workers via `vinext`. All new work goes here. Puzzles
+  are generated in the browser inside a module Web Worker; nothing is generated
+  server-side.
+- **`symbol_grid/` — a legacy Flask app.** Kept building and tested, but frozen.
+  It has Symbol Grid and KenKen only. **Do not port new puzzle types to it.**
+
+Three puzzle types, all in `site/`:
+
+- **Symbol Grid**: a grid of symbols (★, ♦, ♠, …), each mapped to a hidden
+  numeric value. Row/column sum hints let the player deduce each value.
+- **KenKen**: fill an NxN grid with 1..N (Latin square rules). Cages group
+  adjacent cells with an arithmetic operation and target value.
+- **Golf**: a seeded printable course. The player draws strokes across a grid of
+  terrain, trees and slopes to reach each hole at or under par. Supports two
+  rule sets on the same map — Dice Golf and Speed Golf. Symbol Grid and KenKen
+  produce 1/2/4 worksheets per sheet; Golf produces one course of 1/3/6/9 holes,
+  one hole per printed page.
 
 ## Commands
 
 ```bash
-# Run the dev server (default port 8080)
-python -m symbol_grid.app            # or: python symbol_grid/app.py -p 5000
+# Everything below runs from site/
+cd site
 
-# Run all tests
-pytest
+# Dev server
+npm run dev
 
-# Run a single test file or test
-pytest tests/test_puzzle.py
-pytest tests/test_kenken_puzzle.py::TestGenerateKenKen::test_puzzle_is_uniquely_solvable
+# The full gate: unit tests, typecheck, lint, production build, rendered routes
+npm test
 
-# Install (editable dev install with test deps)
-pip install -e ".[dev]"
+# Individual steps
+npm run test:unit
+npx vitest run tests/puzzles/golf-generation.test.ts
+npm run typecheck
+npm run lint
+
+# Browser Worker latency benchmark (build, then open the served page)
+npm run bench:build && npm run bench:serve -- --host 127.0.0.1
 ```
 
-No formatter or linter is configured yet — flag this if making substantial changes.
+The legacy Flask app, from the repository root:
 
-## Architecture
+```bash
+pip install -e ".[dev]"
+pytest
+ruff check . && ruff format --check .
+```
 
-All code lives under `symbol_grid/` (the package name predates KenKen — rename when a third puzzle type arrives).
+`site/` has ESLint but no separate formatter — flag that if it starts to matter.
+The Python side uses Ruff for both.
 
-### Routing (`app.py`)
+## Architecture (`site/`)
 
-| Route | Method | Purpose |
-|-------|--------|---------|
-| `/` | GET | Landing page — puzzle type picker |
-| `/symbol-grid` | GET | Symbol Grid form |
-| `/symbol-grid/generate` | POST | Generate Symbol Grid worksheet |
-| `/kenken` | GET | KenKen form |
-| `/kenken/generate` | POST | Generate KenKen worksheet |
+```
+app/                     routes: /, /symbol-grid, /kenken, /golf (+ globals.css, print.css)
+components/generator/    forms and the shared useWorksheetGenerator hook
+components/worksheet/    printable output and answer keys
+lib/puzzles/<type>/      pure generation logic, no React
+lib/puzzles/worker/      protocol, client, and batch helpers for the module Worker
+lib/presentation/        puzzle model -> printable view model (pure)
+workers/                 the module Web Worker entry point
+worker/index.ts          the Cloudflare Worker entry point
+```
 
-### Symbol Grid
+The load-bearing rule: **`lib/puzzles/` is pure and React-free, `lib/presentation/`
+turns a puzzle into a view model, and components only render.** Generation never
+runs on the server or the main thread.
 
-- **`puzzle.py`** — Pure logic. `generate_puzzle()` builds a random grid, assigns symbol values, constructs a coefficient matrix (numpy), and greedily selects a solvable subset of row/column sum hints. Key invariant: the hint subset's coefficient matrix must have rank ≥ `num_symbols`.
-- **`config.py`** — Symbol characters, CSS colors, `DifficultyPreset` dataclass, four presets (Easy → Expert).
+### Golf specifics
 
-### KenKen
-
-- **`kenken_puzzle.py`** — Pure logic. `generate_kenken()` orchestrates: (1) generate a random Latin square, (2) partition into connected cages, (3) assign operations and compute targets, (4) validate uniqueness via backtracking solver. Retries if not uniquely solvable.
-- **`kenken_config.py`** — `KenKenPreset` dataclass, four presets controlling grid size (3-6), max cage size, and allowed operations.
-- **Solver**: constraint-propagation + backtracking. Pure Python, no numpy. Used for uniqueness validation during generation.
-
-### Templates & Static
-
-Jinja2 templates in `symbol_grid/templates/`, one CSS file in `symbol_grid/static/`. KenKen cage borders are rendered via CSS classes (`cage-top`, `cage-right`, etc.) computed server-side by `_build_cage_borders()`.
+- **`golf/seed.ts`** — seed and course-code parsing. A course code is
+  `g<version>-p<par>-h<holes>:<seed>`; entering one reproduces the exact course,
+  which is why seeds reject invisible format characters.
+- **`golf/generate.ts`** — samples a candidate layout, validates it, and keeps
+  only candidates whose shortest Speed Golf route is *exactly* par. Deterministic
+  in (seed, par, holeCount); the wall-clock budget is a safety valve, not a
+  primary bound.
+- **`golf/rules.ts`** — the stroke engine shared by both modes and the solver.
+- **`golf/solver.ts`** — BFS for the shortest route. Determinism depends on the
+  fixed club-then-direction enumeration order in `rules.ts`.
+- **`golf/terrain.ts`** — grid geometry. `pointInPatch` is inclusive, so a point
+  on a terrain edge is inside it; the printed rules state this convention.
 
 ## Key Concepts
 
-- **Coefficient matrix** (Symbol Grid): `(2 * grid_size) × num_symbols` matrix. Full rank = uniquely solvable.
-- **`hint_fraction`** (Symbol Grid): controls difficulty. `1.0` = all hints, `0.0` = minimal hints.
-- **Latin square** (KenKen): NxN grid where each row and column contains 1..N exactly once.
-- **Cage** (KenKen): connected group of cells with a target number and operation (+, −, ×, ÷). Single-cell cages show just the value. 3+ cell cages use only + or ×.
-- **Puzzle counts**: 1, 2, or 4 puzzles per worksheet (both puzzle types).
+- **Coefficient matrix** (Symbol Grid): `(2 * grid_size) × num_symbols`. Full
+  rank = uniquely solvable.
+- **`hint_fraction`** (Symbol Grid): `1.0` = all hints, `0.0` = minimal.
+- **Latin square** (KenKen): each row and column contains 1..N exactly once.
+- **Cage** (KenKen): connected cells with a target and operation. 3+ cell cages
+  use only + or ×.
+- **Course code** (Golf): the printed identity that reproduces a course.
+- **Par-exact generation** (Golf): a candidate is accepted only when its
+  shortest route length equals the selected par.
 
 ## Testing
 
-Tests use pytest with Flask's `test_client`. Test files:
-- `test_puzzle.py` — Symbol Grid generation logic and coefficient matrix
-- `test_app.py` — Landing page, Symbol Grid routes, presets, custom params, error handling
-- `test_kenken_puzzle.py` — Latin square, cage partitioning, operation assignment, solver, full generation, config
-- `test_kenken_app.py` — KenKen routes, presets, worksheet rendering
+`site/` uses Vitest (`tests/`), with jsdom for component tests via a
+`// @vitest-environment jsdom` pragma. `tests/render-matrix.test.tsx` renders
+every puzzle type across its full option matrix and is the main regression net.
+The legacy Flask app uses pytest at the repository root.
 
-Tests are deterministic in assertion (random puzzles are validated structurally, not against fixed output).
+Tests assert behavior, not fixed random output: generated puzzles are validated
+structurally, and where reproduction matters Golf locks it with seeded
+fingerprints.
 
 ## Dependencies
 
-Python ≥ 3.11. Runtime: Flask ≥ 3.0, numpy ≥ 1.26. Dev: pytest ≥ 8.0. No lockfile exists.
+`site/`: Node ≥ 22.13. Next 16, React 19, Vitest, Vite, Wrangler. Lockfile
+committed. `npm audit` reports dev-only ESLint advisories that are only fixable
+by an ESLint major bump; they never ship.
+
+Legacy Flask app: Python ≥ 3.11, Flask ≥ 3.0, numpy ≥ 1.26, pytest ≥ 8.0.

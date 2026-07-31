@@ -31,7 +31,7 @@ export default function Home() {
 
         <section className="puzzle-picker" aria-labelledby="puzzle-picker-title">
           <div className="section-heading">
-            <p className="section-heading__kicker">Two ways to stretch a brain</p>
+            <p className="section-heading__kicker">Three ways to stretch a brain</p>
             <h2 id="puzzle-picker-title">Choose a puzzle</h2>
             <p>Every worksheet is generated fresh, so repeat visits stay interesting.</p>
           </div>
@@ -52,6 +52,14 @@ export default function Home() {
               linkLabel="Make a KenKen"
               puzzleType="kenken"
               title="KenKen"
+            />
+            <PuzzleCard
+              accent="green"
+              description="Plot a route from tee to hole across terrain, trees, and slopes. One seeded course, two ways to play."
+              href="/golf"
+              linkLabel="Make a Golf course"
+              puzzleType="golf"
+              title="Golf"
             />
           </div>
         </section>

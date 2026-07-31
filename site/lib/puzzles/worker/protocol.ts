@@ -1,3 +1,9 @@
+import { generateGolfCourse } from "../golf/generate";
+import type {
+  GolfCourse,
+  GolfCourseIdentity,
+  GolfGenerationFailure,
+} from "../golf/types";
 import type { KenKenGenerationFailure } from "../kenken/generate";
 import { generateKenKen } from "../kenken/generate";
 import type {
@@ -30,6 +36,12 @@ export type GenerationWorkerRequest =
       readonly settings: KenKenGenerationSettings;
       readonly count: WorksheetCount;
       readonly seed: number;
+    }
+  | {
+      readonly id: number;
+      readonly type: "generate";
+      readonly puzzleType: "golf";
+      readonly identity: GolfCourseIdentity;
     };
 
 export type GenerationWorkerResponse =
@@ -49,6 +61,14 @@ export type GenerationWorkerResponse =
       readonly result: Result<readonly KenKenPuzzle[], KenKenGenerationFailure>;
     }
   | {
+      // A Golf request always produces exactly one course, unlike the batched
+      // puzzle types, so the response is not array-shaped.
+      readonly id: number;
+      readonly type: "result";
+      readonly puzzleType: "golf";
+      readonly result: Result<GolfCourse, GolfGenerationFailure>;
+    }
+  | {
       readonly id: number;
       readonly type: "error";
       readonly message: string;
@@ -62,56 +82,78 @@ export type GenerationWorkerRequestInput =
   | Omit<
       Extract<GenerationWorkerRequest, { puzzleType: "kenken" }>,
       "id" | "type"
+    >
+  | Omit<
+      Extract<GenerationWorkerRequest, { puzzleType: "golf" }>,
+      "id" | "type"
     >;
+
+function assertNeverRequest(request: never): never {
+  throw new Error(
+    `Unsupported generation Worker request: ${String(request)}.`,
+  );
+}
 
 export function executeGenerationRequest(
   request: GenerationWorkerRequest,
 ): GenerationWorkerResponse {
-  const random = createSeededRandom(request.seed);
-
-  if (request.puzzleType === "symbol-grid") {
-    const puzzles: SymbolGridPuzzle[] = [];
-
-    for (let index = 0; index < request.count; index += 1) {
-      const result = generateSymbolGrid(request.settings, random);
-      if (!result.ok) {
-        return {
-          id: request.id,
-          type: "result",
-          puzzleType: request.puzzleType,
-          result,
-        };
-      }
-      puzzles.push(result.value);
-    }
-
-    return {
-      id: request.id,
-      type: "result",
-      puzzleType: request.puzzleType,
-      result: { ok: true, value: puzzles },
-    };
-  }
-
-  const puzzles: KenKenPuzzle[] = [];
-
-  for (let index = 0; index < request.count; index += 1) {
-    const result = generateKenKen(request.settings, random);
-    if (!result.ok) {
+  switch (request.puzzleType) {
+    case "golf":
       return {
         id: request.id,
         type: "result",
         puzzleType: request.puzzleType,
-        result,
+        result: generateGolfCourse(request.identity),
+      };
+    case "symbol-grid": {
+      const random = createSeededRandom(request.seed);
+      const puzzles: SymbolGridPuzzle[] = [];
+
+      for (let index = 0; index < request.count; index += 1) {
+        const result = generateSymbolGrid(request.settings, random);
+        if (!result.ok) {
+          return {
+            id: request.id,
+            type: "result",
+            puzzleType: request.puzzleType,
+            result,
+          };
+        }
+        puzzles.push(result.value);
+      }
+
+      return {
+        id: request.id,
+        type: "result",
+        puzzleType: request.puzzleType,
+        result: { ok: true, value: puzzles },
       };
     }
-    puzzles.push(result.value);
-  }
+    case "kenken": {
+      const random = createSeededRandom(request.seed);
+      const puzzles: KenKenPuzzle[] = [];
 
-  return {
-    id: request.id,
-    type: "result",
-    puzzleType: request.puzzleType,
-    result: { ok: true, value: puzzles },
-  };
+      for (let index = 0; index < request.count; index += 1) {
+        const result = generateKenKen(request.settings, random);
+        if (!result.ok) {
+          return {
+            id: request.id,
+            type: "result",
+            puzzleType: request.puzzleType,
+            result,
+          };
+        }
+        puzzles.push(result.value);
+      }
+
+      return {
+        id: request.id,
+        type: "result",
+        puzzleType: request.puzzleType,
+        result: { ok: true, value: puzzles },
+      };
+    }
+    default:
+      return assertNeverRequest(request);
+  }
 }

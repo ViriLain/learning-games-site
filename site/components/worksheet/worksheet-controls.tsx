@@ -11,8 +11,14 @@ export function WorksheetControls({
   onShowAnswersChange,
   showAnswers,
 }: WorksheetControlsProps) {
+  // `role="group"` is required: a bare div has no role, so its aria-label
+  // would be discarded.
   return (
-    <div className="worksheet-controls" aria-label="Worksheet controls">
+    <div
+      className="worksheet-controls"
+      role="group"
+      aria-label="Worksheet controls"
+    >
       <div className="worksheet-controls__buttons">
         <button
           className="generator-button"

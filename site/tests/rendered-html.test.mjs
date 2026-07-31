@@ -31,6 +31,12 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(
+    response.headers.get("referrer-policy"),
+    "strict-origin-when-cross-origin",
+  );
+  assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
 
   const html = await response.text();
   assert.doesNotMatch(html, developmentPreviewMeta);
@@ -40,7 +46,7 @@ test("server-renders the Puzzle Worksheets landing page", async () => {
   );
   assert.match(
     html,
-    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Teachers can generate fresh printable worksheets for Symbol Grid and KenKen math puzzles\.["'])[^>]*>/i,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Teachers can generate fresh printable worksheets for Symbol Grid, KenKen, and Golf math puzzles\.["'])[^>]*>/i,
   );
   assert.match(html, /Printable math puzzles/);
   assert.match(html, /Teachers, tutors, and grown-ups/);
@@ -161,6 +167,25 @@ test("server-renders the KenKen generator route", async () => {
   );
   assert.match(html, /<form\b[^>]*class="generator-form"/i);
   assert.match(html, /name="presetName"/i);
+  assert.match(html, />Generate worksheet</i);
+});
+
+test("server-renders the Golf generator route", async () => {
+  const response = await render("/golf");
+  assert.equal(response.status, 200);
+
+  const html = await response.text();
+  assert.match(
+    html,
+    /<title>Golf Puzzle Generator \| Puzzle Worksheets<\/title>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate seeded Golf puzzles for printable Dice Golf and Speed Golf courses\.["'])[^>]*>/i,
+  );
+  assert.match(html, /<form\b[^>]*class="generator-form"/i);
+  assert.match(html, /name="par"/i);
+  assert.match(html, /name="holeCount"/i);
   assert.match(html, />Generate worksheet</i);
 });
 
