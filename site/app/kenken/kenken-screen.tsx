@@ -15,7 +15,10 @@ import type {
   KenKenPuzzle,
 } from "../../lib/puzzles/kenken/types";
 import type { Result } from "../../lib/puzzles/result";
-import { generateKenKenBatchInWorker } from "../../lib/puzzles/worker/batch";
+import {
+  disposeSharedGenerationClient,
+  generateKenKenBatchInWorker,
+} from "../../lib/puzzles/worker/batch";
 
 type GenerateBatch = (
   request: KenKenWorksheetRequest,
@@ -40,6 +43,7 @@ export function KenKenScreen({
   );
   const generator = useWorksheetGenerator({
     generate: generateBatch ?? generateWithWorker,
+    onAbandon: disposeSharedGenerationClient,
   });
   const generatorHeadingRef = useRef<HTMLHeadingElement>(null);
   const worksheetHeadingRef = useRef<HTMLHeadingElement>(null);

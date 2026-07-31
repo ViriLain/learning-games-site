@@ -32,6 +32,23 @@ function getSharedClient() {
   return sharedClient;
 }
 
+/**
+ * Drops the shared Worker so an abandoned generation cannot sit in its queue.
+ * The Worker processes messages serially and cannot be interrupted mid-course,
+ * so a job nobody is waiting for would otherwise delay the next request while
+ * that request's timeout is already counting down. No-op when nothing is
+ * running; the next request lazily creates a fresh Worker.
+ */
+export function disposeSharedGenerationClient(): void {
+  if (sharedClient === null) {
+    return;
+  }
+
+  const client = sharedClient;
+  sharedClient = null;
+  client.dispose();
+}
+
 async function generateWithSharedClient(
   input: GenerationWorkerRequestInput,
 ): Promise<GenerationWorkerResponse> {

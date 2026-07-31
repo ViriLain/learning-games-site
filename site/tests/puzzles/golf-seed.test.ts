@@ -72,17 +72,14 @@ describe("parseGolfCourseInput", () => {
   });
 
   it.each(["g1-p2-h6:x", "g1-p4-h2:x", "g0-p4-h6:x"])(
-    "treats invalid course-code prefix %s as an ordinary seed",
-    (seed) => {
-      expect(parseGolfCourseInput(seed, 4, 6)).toEqual({
-        ok: true,
-        value: {
-          generatorVersion: 1,
-          par: 4,
-          holeCount: 6,
-          seed,
-          courseCode: `g1-p4-h6:${seed}`,
-        },
+    "reports invalid course-code metadata in %s instead of reusing it as seed text",
+    (input) => {
+      // Reusing it as seed text built an unrelated course under the currently
+      // selected settings and printed a nested code, so a transcription slip
+      // produced a wrong course with no error.
+      expect(parseGolfCourseInput(input, 4, 6)).toEqual({
+        ok: false,
+        error: { code: "malformed_course_code" },
       });
     },
   );
@@ -108,14 +105,27 @@ describe("parseGolfCourseInput", () => {
   it.each([
     ["raw seed with a line separator", "family\u2028night"],
     ["raw seed with a paragraph separator", "family\u2029night"],
-    ["course code with a line separator", "g1-p4-h6:family\u2028night"],
-    ["course code with a paragraph separator", "g1-p4-h6:family\u2029night"],
   ])("rejects a %s", (_case, input) => {
     expect(parseGolfCourseInput(input, 4, 6)).toEqual({
       ok: false,
       error: { code: "invalid_seed" },
     });
   });
+
+  it.each([
+    ["course code with a line separator", "g1-p4-h6:family\u2028night"],
+    ["course code with a paragraph separator", "g1-p4-h6:family\u2029night"],
+  ])(
+    "reports a %s against the code, not the seed text",
+    (_case, input) => {
+      // The separator breaks the anchored match, but the input is plainly a
+      // course code, so the reader needs to hear about the code.
+      expect(parseGolfCourseInput(input, 4, 6)).toEqual({
+        ok: false,
+        error: { code: "malformed_course_code" },
+      });
+    },
+  );
 
   it.each([
     ["zero-width space", "​"],
@@ -137,6 +147,49 @@ describe("parseGolfCourseInput", () => {
       ).toEqual(failure);
     },
   );
+
+  it.each([
+    ["a repeated space", "Family  Night"],
+    ["a non-breaking space", "Family Night"],
+    ["a tripled space", "Family   Night"],
+  ])(
+    "canonicalizes %s so the visible code is the authoritative one",
+    (_case, input) => {
+      // HTML collapses whitespace runs, so these all print as "Family Night".
+      // If they hashed differently, typing what is on the page would build a
+      // different course.
+      const canonical = parseGolfCourseInput("Family Night", 4, 6);
+      const variant = parseGolfCourseInput(input, 4, 6);
+
+      expect(canonical.ok && variant.ok).toBe(true);
+      if (!canonical.ok || !variant.ok) return;
+      expect(variant.value.seed).toBe(canonical.value.seed);
+      expect(variant.value.courseCode).toBe(canonical.value.courseCode);
+    },
+  );
+
+  it.each([
+    ["an unsupported hole count", "g1-p4-h2:class"],
+    ["an unsupported par", "g1-p7-h6:class"],
+    ["a zero version", "g0-p4-h6:class"],
+    ["a multi-digit hole count", "g1-p4-h12:class"],
+  ])("reports %s as a malformed course code, not as seed text", (_case, input) => {
+    // Falling through to the raw-seed path would silently build an unrelated
+    // course and print a nested code like "g1-p4-h1:g1-p4-h2:class".
+    expect(parseGolfCourseInput(input, 4, 1)).toEqual({
+      ok: false,
+      error: { code: "malformed_course_code" },
+    });
+  });
+
+  it("still treats ordinary seed text containing a colon as a seed", () => {
+    const parsed = parseGolfCourseInput("golf-p4-h6:family", 4, 6);
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.seed).toBe("golf-p4-h6:family");
+    expect(parsed.value.par).toBe(4);
+  });
 
   it("keeps a course code readable off paper: same printed text, same course", () => {
     // A pasted seed can carry an invisible character that survives NFC and

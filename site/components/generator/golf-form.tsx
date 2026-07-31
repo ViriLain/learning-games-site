@@ -188,10 +188,11 @@ export function GolfForm({
             autoComplete="off"
             disabled={disabled}
             id={VALIDATION_TARGET_IDS.seed}
-            // Seeds cap at 64 code points; the extra room is the longest
-            // course-code prefix. Bounding the field keeps NFC normalization
-            // and the course-code regex off unbounded pasted input.
-            maxLength={128}
+            // maxLength counts UTF-16 units, but the seed limit is 64 code
+            // points, so a supplementary-plane seed needs 128 units plus room
+            // for the course-code prefix. Sized so the app can always paste
+            // back a code it generated, while still bounding pasted input.
+            maxLength={176}
             name="seed"
             onChange={(event) => {
               setSeed(event.target.value);

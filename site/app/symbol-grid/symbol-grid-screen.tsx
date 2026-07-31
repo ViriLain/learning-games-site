@@ -9,7 +9,10 @@ import {
 import { useWorksheetGenerator } from "../../components/generator/use-worksheet-generator";
 import { SymbolGridWorksheet } from "../../components/worksheet/symbol-grid-worksheet";
 import type { Result } from "../../lib/puzzles/result";
-import { generateSymbolGridBatchInWorker } from "../../lib/puzzles/worker/batch";
+import {
+  disposeSharedGenerationClient,
+  generateSymbolGridBatchInWorker,
+} from "../../lib/puzzles/worker/batch";
 import type {
   SymbolGridGenerationFailure,
   SymbolGridPuzzle,
@@ -38,6 +41,7 @@ export function SymbolGridScreen({
   );
   const generator = useWorksheetGenerator({
     generate: generateBatch ?? generateWithWorker,
+    onAbandon: disposeSharedGenerationClient,
   });
   const generatorHeadingRef = useRef<HTMLHeadingElement>(null);
   const worksheetHeadingRef = useRef<HTMLHeadingElement>(null);

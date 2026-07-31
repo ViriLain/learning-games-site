@@ -14,7 +14,10 @@ import type {
   GolfGenerationFailure,
 } from "../../lib/puzzles/golf/types";
 import type { Result } from "../../lib/puzzles/result";
-import { generateGolfCourseInWorker } from "../../lib/puzzles/worker/batch";
+import {
+  disposeSharedGenerationClient,
+  generateGolfCourseInWorker,
+} from "../../lib/puzzles/worker/batch";
 
 export type GenerateGolfCourse = (
   identity: GolfCourseIdentity,
@@ -44,6 +47,7 @@ export function GolfScreen({
   );
   const generator = useWorksheetGenerator({
     generate: generateRequest,
+    onAbandon: disposeSharedGenerationClient,
   });
   const generatorHeadingRef = useRef<HTMLHeadingElement>(null);
   const worksheetHeadingRef = useRef<HTMLHeadingElement>(null);

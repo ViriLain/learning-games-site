@@ -22,17 +22,35 @@ const MAX_SEED_CODE_POINTS = 64;
 const PROHIBITED_SEED_CHARACTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const COMPLETE_COURSE_CODE = /^g([1-9]\d*)-p([345])-h([1369]):(.*)$/u;
 
+/**
+ * Anything shaped like a course code, including ones carrying values this
+ * generator rejects. A transcription slip such as `g1-p4-h2:class` must be
+ * reported as a bad code, not quietly reused as ordinary seed text.
+ */
+const COURSE_CODE_NAMESPACE = /^g\d+-p\d+-h\d+:/u;
+
+/** Runs of any Unicode space separator, including the non-breaking space. */
+const SPACE_RUN = /\p{Zs}+/gu;
+
+/**
+ * HTML collapses whitespace runs, so `Family  Night` and `Family Night` print
+ * identically while hashing differently, and a non-breaking space is
+ * indistinguishable from a plain one on paper. Collapsing every run to one
+ * plain space makes the *visible* code the authoritative one, which is the
+ * whole promise of printing it.
+ */
 export function normalizeGolfSeed(value: string): string {
-  return value.trim().normalize("NFC");
+  return value.normalize("NFC").replace(SPACE_RUN, " ").trim();
 }
 
 /**
- * True when `value` carries a complete, anchored course-code prefix. Callers use
- * this to decide whether the embedded par and hole count replace the selected
- * ones, without having to probe the parser with sentinel settings.
+ * True when `value` sits in the course-code namespace, whether or not its
+ * metadata is valid. Callers use this to decide whether the embedded par and
+ * hole count replace the selected ones, and to route a malformed code to the
+ * course-code error rather than the seed-text error.
  */
 export function isCompleteCourseCode(value: string): boolean {
-  return COMPLETE_COURSE_CODE.test(normalizeGolfSeed(value));
+  return COURSE_CODE_NAMESPACE.test(normalizeGolfSeed(value));
 }
 
 export function isGolfPar(value: number): value is GolfPar {
@@ -52,6 +70,12 @@ export function parseGolfCourseInput(
   const courseCodeMatch = COMPLETE_COURSE_CODE.exec(normalizedInput);
 
   if (!courseCodeMatch) {
+    // Shaped like a course code but not a valid one: report the bad code
+    // instead of silently generating an unrelated course from its text.
+    if (COURSE_CODE_NAMESPACE.test(normalizedInput)) {
+      return { ok: false, error: { code: "malformed_course_code" } };
+    }
+
     return createCourseIdentity(
       normalizedInput,
       CURRENT_GENERATOR_VERSION,
