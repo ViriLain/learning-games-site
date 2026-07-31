@@ -32,6 +32,9 @@ it("defaults to a one-hole Par 4 course with an answer key", () => {
   expect(screen.getByRole("radio", { name: "1" })).toBeChecked();
   expect(screen.getByLabelText(/optional seed\/course code/i)).toHaveValue("");
   expect(screen.getByRole("checkbox", { name: /include answer key/i })).toBeChecked();
+  expect(
+    screen.getByText(/old g1 course codes still reproduce exactly/i),
+  ).toBeInTheDocument();
 });
 
 it("exposes described Par cards and hole-count segments", () => {
@@ -57,8 +60,8 @@ it("uses a fresh generated seed for a blank valid submission", async () => {
   expect(createSeed).toHaveBeenCalledOnce();
   expect(onGenerate).toHaveBeenCalledWith({
     identity: expect.objectContaining({
-      courseCode: "g1-p4-h1:golf-a4c91e2b",
-      generatorVersion: 1,
+      courseCode: "g2-p4-h1:golf-a4c91e2b",
+      generatorVersion: 2,
       holeCount: 1,
       par: 4,
       seed: "golf-a4c91e2b",
@@ -77,7 +80,10 @@ it("uses selected settings for raw seed text", async () => {
 
   expect(createSeed).not.toHaveBeenCalled();
   expect(onGenerate).toHaveBeenCalledWith({
-    identity: expect.objectContaining({ courseCode: "g1-p4-h1:family-night" }),
+    identity: expect.objectContaining({
+      courseCode: "g2-p4-h1:family-night",
+      generatorVersion: 2,
+    }),
     includeAnswerKey: true,
   });
 });
@@ -94,7 +100,12 @@ it("uses embedded complete-code settings immediately and updates the selected co
 
   expect(createSeed).not.toHaveBeenCalled();
   expect(onGenerate).toHaveBeenCalledWith({
-    identity: expect.objectContaining({ courseCode: "g1-p5-h9:family-night", holeCount: 9, par: 5 }),
+    identity: expect.objectContaining({
+      courseCode: "g1-p5-h9:family-night",
+      generatorVersion: 1,
+      holeCount: 9,
+      par: 5,
+    }),
     includeAnswerKey: true,
   });
   expect(screen.getByRole("radio", { name: "Par 5" })).toBeChecked();

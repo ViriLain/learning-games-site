@@ -89,6 +89,127 @@ function fixtureCourse(holeCount: GolfHoleCount = 9): GolfCourse {
   };
 }
 
+function versionTwoCourse(holeCount: GolfHoleCount = 1): GolfCourse {
+  const versionOne = fixtureCourse(holeCount);
+  return {
+    ...versionOne,
+    generatorVersion: 2,
+    courseCode: `g2-p4-h${holeCount}:raw:seed/value`,
+    holes: versionOne.holes.map((hole) => {
+      const { slopes, ...layout } = hole;
+      if (!Array.isArray(slopes)) {
+        throw new Error("Test g1 fixture must contain point slopes.");
+      }
+      return {
+        ...layout,
+        slopeRegions: [
+          {
+            direction: "E",
+            cells: [
+              { column: 1, row: 0 },
+              { column: 2, row: 0 },
+              { column: 1, row: 1 },
+              { column: 2, row: 1 },
+              { column: 1, row: 2 },
+              { column: 2, row: 2 },
+            ],
+          },
+          {
+            direction: "W",
+            cells: [
+              { column: 4, row: 0 },
+              { column: 5, row: 0 },
+              { column: 4, row: 1 },
+              { column: 5, row: 1 },
+              { column: 4, row: 2 },
+              { column: 5, row: 2 },
+            ],
+          },
+        ],
+      };
+    }),
+  } as GolfCourse;
+}
+
+function chainedVersionTwoCourse(): GolfCourse {
+  return {
+    generatorVersion: 2,
+    par: 3,
+    holeCount: 1,
+    seed: "chain",
+    courseCode: "g2-p3-h1:chain",
+    holes: [
+      {
+        width: 8,
+        height: 6,
+        tee: { column: 0, row: 2 },
+        hole: { column: 7, row: 3 },
+        terrainPatches: [],
+        trees: [],
+        slopeRegions: [
+          {
+            direction: "N",
+            cells: [
+              { column: 1, row: 0 },
+              { column: 2, row: 0 },
+              { column: 1, row: 1 },
+              { column: 2, row: 1 },
+              { column: 1, row: 2 },
+              { column: 2, row: 2 },
+            ],
+          },
+          {
+            direction: "E",
+            cells: [
+              { column: 1, row: 3 },
+              { column: 2, row: 3 },
+              { column: 1, row: 4 },
+              { column: 2, row: 4 },
+              { column: 1, row: 5 },
+              { column: 2, row: 5 },
+            ],
+          },
+        ],
+        par: 3,
+        holeNumber: 1,
+        solution: [
+          {
+            club: "putter",
+            direction: "E",
+            requestedDistance: 1,
+            requestedLanding: { column: 1, row: 2 },
+            resolvedLanding: { column: 3, row: 3 },
+            slopeRoll: "N",
+            slopeRolls: ["N", "E", "E"],
+            overshoot: false,
+            completesHole: false,
+          },
+          {
+            club: "iron",
+            direction: "E",
+            requestedDistance: 3,
+            requestedLanding: { column: 6, row: 3 },
+            resolvedLanding: { column: 6, row: 3 },
+            slopeRoll: null,
+            overshoot: false,
+            completesHole: false,
+          },
+          {
+            club: "putter",
+            direction: "E",
+            requestedDistance: 1,
+            requestedLanding: { column: 7, row: 3 },
+            resolvedLanding: { column: 7, row: 3 },
+            slopeRoll: null,
+            overshoot: false,
+            completesHole: true,
+          },
+        ],
+      },
+    ],
+  };
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -237,6 +358,43 @@ describe("GolfRules", () => {
     expect(
       within(rules).getByText(/never chains through another slope/i),
     ).toBeVisible();
+  });
+
+  it("branches g2 rules and legend copy to exact tinted-region chaining semantics", () => {
+    const { container } = render(<GolfRules course={versionTwoCourse()} />);
+    const rules = screen.getByRole("region", {
+      name: "Golf rules and terrain legend",
+    });
+
+    expect(
+      within(rules).getByText(
+        /every tinted grid dot is active.*one arrow applies to every tinted dot/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /forced landing is another tinted dot.*chaining at most 3 forced spaces/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /stops on flat, untinted ground or sand.*entering the hole completes the hole/i,
+      ),
+    ).toBeVisible();
+    expect(
+      within(rules).getByText(
+        /generated slope paths never run off the board or enter water or trees/i,
+      ),
+    ).toBeVisible();
+    expect(within(rules).queryByText(/never chains through another slope/i)).toBeNull();
+    expect(within(rules).getByText("Slope region")).toBeVisible();
+    expect(
+      container.querySelector(".golf-map__slope-region--legend"),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(".golf-map__slope-region-arrow-halo"),
+    ).not.toBeNull();
+    expect(container.querySelector(".golf-map__slope-caret")).toBeNull();
   });
 
   it("separates complete Dice and Speed rules and explains the answer benchmark", () => {
@@ -504,6 +662,37 @@ describe("GolfWorksheet", () => {
       expect(strokes[3]).toHaveTextContent("Club: putter");
       expect(strokes[3]).toHaveTextContent("Final coordinate: K2");
     });
+  });
+
+  it("prints g2 slope flow and preserves every forced bend on the compact answer map", () => {
+    const course = chainedVersionTwoCourse();
+    const { container } = render(
+      <GolfAnswerKey course={course} visible />,
+    );
+    const map = screen.getByRole("img", {
+      name: "Hole 1, Par 3",
+    });
+    const strokes = within(
+      container.querySelector<HTMLElement>(".golf-answer-page")!,
+    ).getAllByRole("listitem");
+    const firstRoute = map.querySelector(
+      ".golf-map__route-segment polyline",
+    );
+
+    expect(strokes[0]).toHaveTextContent("Slope flow: N → E → E");
+    expect(strokes[1]).toHaveTextContent("Slope flow: none");
+    expect(strokes[0]).not.toHaveTextContent("Slope effect:");
+    expect(firstRoute).toHaveAttribute(
+      "points",
+      "24,120 56,120 56,88 88,88 120,88",
+    );
+    expect(map).toHaveClass("golf-map--compact");
+    expect(map.querySelectorAll(".golf-map__slope-region-mask")).toHaveLength(2);
+    expect(
+      map.querySelectorAll(".golf-map__slope-region-perimeter"),
+    ).toHaveLength(2);
+    expect(map.querySelectorAll(".golf-map__slope-region-arrow")).toHaveLength(2);
+    expect(map.querySelector(".golf-map__route-layer")).not.toBeNull();
   });
 
   it("isolates every answer-page, heading, and SVG reference across instances", () => {
@@ -919,6 +1108,18 @@ describe("GolfWorksheet", () => {
       );
     }
     expect(css).toMatch(
+      /\.golf-map__slope-region-mask\s*\{[^}]*fill:\s*#[0-9a-f]{6};[^}]*fill-opacity:\s*0\.12;[^}]*stroke:\s*none/i,
+    );
+    expect(css).toMatch(
+      /\.golf-map__slope-region-perimeter\s*\{[^}]*fill:\s*none;[^}]*stroke:[^;}]+;[^}]*stroke-dasharray:\s*5 4;[^}]*vector-effect:\s*non-scaling-stroke/,
+    );
+    expect(css).toMatch(
+      /\.golf-map__slope-region-arrow-halo\s*\{[^}]*stroke:\s*#fffef9;[^}]*stroke-width:\s*5px/,
+    );
+    expect(css).toMatch(
+      /\.golf-map__slope-region-arrow-ink\s*\{[^}]*stroke:\s*#[0-9a-f]{6};[^}]*stroke-width:\s*2\.4px/i,
+    );
+    expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*{[\s\S]*?\.golf-map,[\s\S]*?animation:\s*none/,
     );
   });
@@ -957,6 +1158,12 @@ describe("GolfWorksheet", () => {
     expect(screenCss).toMatch(
       /@media \(forced-colors:\s*active\)\s*\{[\s\S]*?\.golf-map__sand-hatch,[\s\S]*?stroke:\s*CanvasText/,
     );
+    expect(screenCss).toMatch(
+      /@media \(forced-colors:\s*active\)\s*\{[\s\S]*?\.golf-map__slope-region-perimeter,[\s\S]*?\.golf-map__slope-region-arrow path\s*\{[^}]*stroke:\s*CanvasText/,
+    );
+    expect(screenCss).toMatch(
+      /@media \(forced-colors:\s*active\)\s*\{[\s\S]*?\.golf-map__slope-region-arrow-halo\s*\{[^}]*stroke:\s*Canvas/,
+    );
 
     expect(printCss).toMatch(
       /\.worksheet-view--golf > \.worksheet-heading,\s*\.worksheet-view--golf > \.worksheet-controls\s*\{[^}]*display:\s*none\s*!important/,
@@ -994,6 +1201,21 @@ describe("GolfWorksheet", () => {
     );
     expect(printCss).toMatch(
       /\.golf-map__terrain-pattern,\s*\.golf-terrain-swatch\s*\{[^}]*-webkit-print-color-adjust:\s*exact;[^}]*print-color-adjust:\s*exact;[^}]*forced-color-adjust:\s*none/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-region-mask,\s*\.golf-map__slope-region-perimeter,\s*\.golf-map__slope-region-arrow\s*\{[^}]*-webkit-print-color-adjust:\s*exact;[^}]*print-color-adjust:\s*exact;[^}]*forced-color-adjust:\s*none/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-region-mask\s*\{[^}]*fill:\s*#e6e6e6\s*!important;[^}]*fill-opacity:\s*0\.58\s*!important/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-region-perimeter\s*\{[^}]*fill:\s*none\s*!important;[^}]*stroke:\s*#000\s*!important;[^}]*stroke-dasharray:\s*5 4\s*!important/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-region-arrow-halo\s*\{[^}]*stroke:\s*#fff\s*!important;[^}]*stroke-width:\s*5px\s*!important/,
+    );
+    expect(printCss).toMatch(
+      /\.golf-map__slope-region-arrow-ink\s*\{[^}]*stroke:\s*#000\s*!important;[^}]*stroke-width:\s*2\.4px\s*!important/,
     );
     expect(printCss).toMatch(
       /\.golf-map__grid-dot\s*\{[^}]*fill:\s*#000\s*!important;[^}]*opacity:\s*1/,

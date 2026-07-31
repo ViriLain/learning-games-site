@@ -3,6 +3,7 @@ import type {
   GolfHoleCount,
   GolfPar,
 } from "../../lib/puzzles/golf/types";
+import { CURRENT_GOLF_GENERATOR_VERSION } from "../../lib/puzzles/golf/seed";
 
 export interface BenchmarkChecks {
   readonly p95: boolean;
@@ -29,11 +30,11 @@ function golfBenchmarkIdentity(
   return {
     type: "golf",
     identity: {
-      generatorVersion: 1,
+      generatorVersion: CURRENT_GOLF_GENERATOR_VERSION,
       par,
       holeCount,
       seed,
-      courseCode: `g1-p${par}-h${holeCount}:${seed}`,
+      courseCode: `g${CURRENT_GOLF_GENERATOR_VERSION}-p${par}-h${holeCount}:${seed}`,
     },
   };
 }

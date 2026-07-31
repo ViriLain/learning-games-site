@@ -31,13 +31,22 @@ export const GOLF_DIRECTIONS = [
 
 export const GOLF_CLUB_ORDER = ["driver", "iron", "putter"] as const;
 
+export const GOLF_MAX_SLOPE_CHAIN_STEPS = 3;
+
 type PlayableTerrain = GolfTerrain | "tee";
 
 interface StrokeResolution {
   readonly requestedLanding: GolfCoordinate;
   readonly resolvedLanding: GolfCoordinate;
   readonly slopeRoll: GolfDirection | null;
+  readonly slopeRolls?: readonly GolfDirection[];
   readonly overshoot: boolean;
+  readonly completesHole: boolean;
+}
+
+export interface GolfSlopeChainResolution {
+  readonly resolvedLanding: GolfCoordinate;
+  readonly slopeRolls: readonly GolfDirection[];
   readonly completesHole: boolean;
 }
 
@@ -227,6 +236,22 @@ function resolveStroke(
     };
   }
 
+  if (layout.slopeRegions !== undefined) {
+    const chain = traceGolfSlopeChain(layout, requestedLanding);
+    if (chain === null) {
+      return null;
+    }
+
+    return {
+      requestedLanding,
+      resolvedLanding: chain.resolvedLanding,
+      slopeRoll: chain.slopeRolls[0],
+      slopeRolls: chain.slopeRolls,
+      overshoot: false,
+      completesHole: chain.completesHole,
+    };
+  }
+
   const forcedLanding = translate(requestedLanding, slope.direction, 1);
   if (forcedLanding === null) {
     return null;
@@ -263,6 +288,79 @@ function resolveStroke(
     overshoot: false,
     completesHole: false,
   };
+}
+
+/**
+ * Resolves a g2 slope region from an initial sloped landing point. Generated
+ * courses guarantee this succeeds; returning null keeps malformed layouts from
+ * turning into cycles, unbounded work, or forced hazard landings at runtime.
+ */
+export function traceGolfSlopeChain(
+  layout: GolfHoleLayout,
+  initialLanding: GolfCoordinate,
+): GolfSlopeChainResolution | null {
+  if (
+    layout.slopeRegions === undefined ||
+    !isInBounds(layout, initialLanding) ||
+    treeAt(layout, initialLanding) ||
+    terrainAt(layout, initialLanding) === "water" ||
+    terrainAt(layout, initialLanding) === "sand" ||
+    slopeAt(layout, initialLanding) === undefined
+  ) {
+    return null;
+  }
+
+  const visited = new Set<string>();
+  const slopeRolls: GolfDirection[] = [];
+  let current = initialLanding;
+
+  while (slopeRolls.length < GOLF_MAX_SLOPE_CHAIN_STEPS) {
+    const currentKey = `${current.column},${current.row}`;
+    if (visited.has(currentKey)) {
+      return null;
+    }
+    visited.add(currentKey);
+
+    const slope = slopeAt(layout, current);
+    if (slope === undefined) {
+      return null;
+    }
+
+    const next = translate(current, slope.direction, 1);
+    if (next === null) {
+      return null;
+    }
+    slopeRolls.push(slope.direction);
+
+    if (sameCoordinate(next, layout.hole)) {
+      return {
+        resolvedLanding: layout.hole,
+        slopeRolls,
+        completesHole: true,
+      };
+    }
+
+    if (
+      !isInBounds(layout, next) ||
+      terrainAt(layout, next) === "water" ||
+      treeAt(layout, next)
+    ) {
+      return null;
+    }
+
+    if (terrainAt(layout, next) === "sand" || slopeAt(layout, next) === undefined) {
+      return {
+        resolvedLanding: next,
+        slopeRolls,
+        completesHole: false,
+      };
+    }
+
+    current = next;
+  }
+
+  // A generated chain must terminate after at most three forced steps.
+  return null;
 }
 
 function crossesTree(

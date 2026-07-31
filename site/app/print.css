@@ -540,6 +540,14 @@
     forced-color-adjust: none;
   }
 
+  .golf-map__slope-region-mask,
+  .golf-map__slope-region-perimeter,
+  .golf-map__slope-region-arrow {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    forced-color-adjust: none;
+  }
+
   .golf-map__terrain-fill.golf-map__terrain--rough,
   .golf-map__terrain-fill.golf-map__terrain--sand,
   .golf-map__terrain-fill.golf-map__terrain--water,
@@ -574,6 +582,33 @@
 
   .golf-map__slope-caret {
     color: #000 !important;
+  }
+
+  .golf-map__slope-region-mask {
+    fill: #e6e6e6 !important;
+    fill-opacity: 0.58 !important;
+    stroke: none !important;
+  }
+
+  .golf-map__slope-region-perimeter {
+    fill: none !important;
+    stroke: #000 !important;
+    stroke-dasharray: 5 4 !important;
+  }
+
+  .golf-map__slope-region-arrow path {
+    fill: none !important;
+    stroke: #000 !important;
+  }
+
+  .golf-map__slope-region-arrow-halo {
+    stroke: #fff !important;
+    stroke-width: 5px !important;
+  }
+
+  .golf-map__slope-region-arrow-ink {
+    stroke: #000 !important;
+    stroke-width: 2.4px !important;
   }
 
   .golf-map__coordinate-label {

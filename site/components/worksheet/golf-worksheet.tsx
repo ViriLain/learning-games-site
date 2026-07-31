@@ -2,8 +2,8 @@
 
 import { useState, type Ref } from "react";
 
+import { validateGolfCourseHoles } from "../../lib/puzzles/golf/course-validation";
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
-import { validateGolfCourseHoles } from "./golf-course-validation";
 import { GolfAnswerKey } from "./golf-answer-key";
 import { GolfMap } from "./golf-map";
 import { GolfRules } from "./golf-rules";

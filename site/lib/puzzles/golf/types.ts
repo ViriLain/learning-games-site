@@ -4,7 +4,7 @@ export type GolfPar = 3 | 4 | 5;
 
 export type GolfHoleCount = 1 | 3 | 6 | 9;
 
-export type GolfGeneratorVersion = 1;
+export type GolfGeneratorVersion = 1 | 2;
 
 export type GolfDirection = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 
@@ -24,6 +24,8 @@ export interface GolfStroke {
   readonly requestedLanding: GolfCoordinate;
   readonly resolvedLanding: GolfCoordinate;
   readonly slopeRoll: GolfDirection | null;
+  /** Ordered forced steps for chained slopes. Omitted by the frozen g1 model. */
+  readonly slopeRolls?: readonly GolfDirection[];
   readonly overshoot: boolean;
   readonly completesHole: boolean;
 }
@@ -60,16 +62,36 @@ export interface GolfSlope {
   readonly direction: GolfDirection;
 }
 
-export interface GolfHoleLayout {
+export interface GolfSlopeRegion {
+  readonly cells: readonly GolfCoordinate[];
+  readonly direction: GolfDirection;
+}
+
+interface GolfHoleLayoutBase {
   readonly width: number;
   readonly height: number;
   readonly tee: GolfCoordinate;
   readonly hole: GolfCoordinate;
   readonly terrainPatches: readonly GolfTerrainPatch[];
   readonly trees: readonly GolfCoordinate[];
-  readonly slopes: readonly GolfSlope[];
   readonly par: GolfPar;
 }
+
+export interface GolfVersionOneHoleLayout extends GolfHoleLayoutBase {
+  /** Frozen g1 point slopes. */
+  readonly slopes: readonly GolfSlope[];
+  readonly slopeRegions?: never;
+}
+
+export interface GolfVersionTwoHoleLayout extends GolfHoleLayoutBase {
+  readonly slopes?: never;
+  /** Canonical g2 slope masks. */
+  readonly slopeRegions: readonly GolfSlopeRegion[];
+}
+
+export type GolfHoleLayout =
+  | GolfVersionOneHoleLayout
+  | GolfVersionTwoHoleLayout;
 
 export interface GolfCourseIdentity {
   readonly generatorVersion: GolfGeneratorVersion;
@@ -79,10 +101,10 @@ export interface GolfCourseIdentity {
   readonly courseCode: string;
 }
 
-export interface GolfHole extends GolfHoleLayout {
+export type GolfHole = GolfHoleLayout & {
   readonly holeNumber: number;
   readonly solution: readonly GolfStroke[];
-}
+};
 
 export interface GolfCourse extends GolfCourseIdentity {
   readonly holes: readonly GolfHole[];
@@ -100,10 +122,13 @@ export type GolfCandidateFeatureIssue =
   | "insufficient_water"
   | "insufficient_trees"
   | "insufficient_slopes"
+  | "insufficient_slope_regions"
   | "tee_not_on_rough"
   | "illegal_hole"
   | "feature_too_close_to_endpoint"
+  | "invalid_slope_region"
   | "invalid_slope_exit"
+  | "no_slope_interaction"
   | "no_putt_route";
 
 export type GolfCandidateRejection =
@@ -127,8 +152,8 @@ interface GolfGenerationFailureBase {
 
 /**
  * The candidate budget ran out. Generation is deterministic in
- * (seed, par, holeCount), so repeating the same request reproduces this exactly
- * — only different settings can succeed.
+ * (generatorVersion, seed, par, holeCount), so repeating the same request
+ * reproduces this exactly — only different settings can succeed.
  */
 export interface GolfRetryExhaustedFailure extends GolfGenerationFailureBase {
   readonly code: "retry_exhausted";

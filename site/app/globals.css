@@ -1421,6 +1421,38 @@ select {
   stroke-width: 1.1px;
 }
 
+.golf-map__slope-region-mask {
+  fill: #716987;
+  fill-opacity: 0.12;
+  stroke: none;
+}
+
+.golf-map__slope-region-perimeter {
+  fill: none;
+  stroke: #4e475f;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+}
+
+.golf-map__slope-region-arrow path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.golf-map__slope-region-arrow-halo {
+  stroke: #fffef9;
+  stroke-width: 5px;
+}
+
+.golf-map__slope-region-arrow-ink {
+  stroke: #211e27;
+  stroke-width: 2.4px;
+}
+
 .golf-map__grid-dot {
   fill: currentColor;
   opacity: 0.88;
@@ -1871,6 +1903,20 @@ select {
 
   .golf-map__slope-caret {
     color: CanvasText;
+  }
+
+  .golf-map__slope-region-mask {
+    fill: Canvas;
+    fill-opacity: 0.16;
+  }
+
+  .golf-map__slope-region-perimeter,
+  .golf-map__slope-region-arrow path {
+    stroke: CanvasText;
+  }
+
+  .golf-map__slope-region-arrow-halo {
+    stroke: Canvas;
   }
 }
 

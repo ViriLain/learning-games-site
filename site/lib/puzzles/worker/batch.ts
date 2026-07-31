@@ -1,3 +1,8 @@
+import {
+  buildGolfHolePresentation,
+} from "../../presentation/golf";
+import { validateGolfCourseHoles } from "../golf/course-validation";
+import { sameCoordinate } from "../golf/terrain";
 import type {
   GolfCourse,
   GolfCourseIdentity,
@@ -117,5 +122,95 @@ export async function generateGolfCourseInWorker(
     throw new Error("Generation Worker returned an invalid Golf response.");
   }
 
+  try {
+    if (response.result.ok) {
+      validateGolfCoursePayload(response.result.value, identity);
+    } else {
+      validateGolfFailurePayload(response.result.error, identity);
+    }
+  } catch (cause) {
+    disposeSharedGenerationClient();
+    throw new Error("Generation Worker returned an invalid Golf payload.", {
+      cause,
+    });
+  }
+
   return response.result;
+}
+
+function validateGolfCoursePayload(
+  course: GolfCourse,
+  identity: GolfCourseIdentity,
+): void {
+  validateGolfCourseHoles(course);
+  if (
+    course.generatorVersion !== identity.generatorVersion ||
+    course.par !== identity.par ||
+    course.holeCount !== identity.holeCount ||
+    course.seed !== identity.seed ||
+    course.courseCode !== identity.courseCode
+  ) {
+    throw new RangeError(
+      "Generation Worker Golf course identity must match its request.",
+    );
+  }
+
+  for (const hole of course.holes) {
+    if (hole.solution.length !== hole.par) {
+      throw new RangeError(
+        `Generation Worker Golf hole ${hole.holeNumber} solution must contain exactly ${hole.par} strokes.`,
+      );
+    }
+    const finalStroke = hole.solution.at(-1);
+    if (
+      finalStroke === undefined ||
+      !finalStroke.completesHole ||
+      !sameCoordinate(finalStroke.resolvedLanding, hole.hole)
+    ) {
+      throw new RangeError(
+        `Generation Worker Golf hole ${hole.holeNumber} solution must complete the hole on its final stroke.`,
+      );
+    }
+    buildGolfHolePresentation(hole, hole.solution);
+  }
+}
+
+function validateGolfFailurePayload(
+  failure: GolfGenerationFailure,
+  identity: GolfCourseIdentity,
+): void {
+  if (failure === null || typeof failure !== "object") {
+    throw new TypeError("Generation Worker Golf failure must be an object.");
+  }
+  if (
+    failure.code !== "retry_exhausted" &&
+    failure.code !== "time_budget_exhausted"
+  ) {
+    throw new TypeError("Generation Worker Golf failure has an invalid code.");
+  }
+  if (
+    failure.seed !== identity.seed ||
+    failure.par !== identity.par ||
+    !Number.isSafeInteger(failure.holeNumber) ||
+    failure.holeNumber < 1 ||
+    failure.holeNumber > identity.holeCount ||
+    !Number.isSafeInteger(failure.attempts) ||
+    failure.attempts < 0 ||
+    failure.attempts > 250 ||
+    typeof failure.message !== "string" ||
+    failure.message.length < 1 ||
+    failure.message.length > 512
+  ) {
+    throw new RangeError(
+      "Generation Worker Golf failure does not match its request.",
+    );
+  }
+  if (
+    failure.code === "time_budget_exhausted" &&
+    (!Number.isFinite(failure.elapsedMs) || failure.elapsedMs < 0)
+  ) {
+    throw new RangeError(
+      "Generation Worker Golf timeout must include a valid elapsed time.",
+    );
+  }
 }

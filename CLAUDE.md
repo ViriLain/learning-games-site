@@ -129,10 +129,12 @@ Three puzzle types, all in `site/`:
 - **KenKen**: fill an NxN grid with 1..N (Latin square rules). Cages group
   adjacent cells with an arithmetic operation and target value.
 - **Golf**: a seeded printable course. The player draws strokes across a grid of
-  terrain, trees and slopes to reach each hole at or under par. Supports two
-  rule sets on the same map — Dice Golf and Speed Golf. Symbol Grid and KenKen
-  produce 1/2/4 worksheets per sheet; Golf produces one course of 1/3/6/9 holes,
-  one hole per printed page.
+  terrain, trees and broad connected slope regions to reach each hole at or
+  under par. Supports two rule sets on the same map — Dice Golf and Speed Golf.
+  Raw seeds use the current g2 region topology; old g1 course codes still
+  reproduce their point-slope courses. Symbol Grid and KenKen produce 1/2/4
+  worksheets per sheet; Golf produces one course of 1/3/6/9 holes, one hole per
+  printed page.
 
 ## Commands
 
@@ -187,13 +189,17 @@ runs on the server or the main thread.
 ### Golf specifics
 
 - **`golf/seed.ts`** — seed and course-code parsing. A course code is
-  `g<version>-p<par>-h<holes>:<seed>`; entering one reproduces the exact course,
-  which is why seeds reject invisible format characters.
+  `g<version>-p<par>-h<holes>:<seed>`; raw seeds use g2, while entering an old g1
+  or current g2 code reproduces that exact versioned course. This is why seeds
+  reject invisible format characters.
 - **`golf/generate.ts`** — samples a candidate layout, validates it, and keeps
   only candidates whose shortest Speed Golf route is *exactly* par. Deterministic
-  in (seed, par, holeCount); the wall-clock budget is a safety valve, not a
-  primary bound.
+  in (generatorVersion, seed, par, holeCount); the wall-clock budget is a safety
+  valve, not a primary bound.
 - **`golf/rules.ts`** — the stroke engine shared by both modes and the solver.
+  G1 point slopes force one space without chaining. G2 broad regions use one
+  direction per connected region and may chain through tinted dots for at most
+  three forced spaces.
 - **`golf/solver.ts`** — BFS for the shortest route. Determinism depends on the
   fixed club-then-direction enumeration order in `rules.ts`.
 - **`golf/terrain.ts`** — grid geometry. `pointInPatch` is inclusive, so a point
@@ -219,8 +225,9 @@ every puzzle type across its full option matrix and is the main regression net.
 The legacy Flask app uses pytest at the repository root.
 
 Tests assert behavior, not fixed random output: generated puzzles are validated
-structurally, and where reproduction matters Golf locks it with seeded
-fingerprints.
+structurally, and where reproduction matters Golf locks both frozen g1
+compatibility and the g2 baseline with seeded fingerprints while testing g2
+region topology separately.
 
 ## Dependencies
 

@@ -110,7 +110,8 @@ export function GolfScreen({
           </h1>
           <p>
             Generate a repeatable printable course for Dice Golf and Speed
-            Golf. Everything is built in your browser.
+            Golf with broad connected slope regions. Everything is built in
+            your browser.
           </p>
         </div>
 
@@ -144,7 +145,7 @@ export function GolfScreen({
                   ✎
                 </div>
                 <h2>Building your course</h2>
-                <p>Plotting fairways, hazards, trees, and slopes…</p>
+                <p>Plotting fairways, hazards, trees, and slope regions…</p>
               </section>
             ) : null}
 

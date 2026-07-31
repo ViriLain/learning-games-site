@@ -25,11 +25,11 @@ describe("parseGolfCourseInput", () => {
     expect(parseGolfCourseInput("family-night", 4, 6)).toEqual({
       ok: true,
       value: {
-        generatorVersion: 1,
+        generatorVersion: 2,
         par: 4,
         holeCount: 6,
         seed: "family-night",
-        courseCode: "g1-p4-h6:family-night",
+        courseCode: "g2-p4-h6:family-night",
       },
     });
   });
@@ -47,10 +47,23 @@ describe("parseGolfCourseInput", () => {
     });
   });
 
+  it("accepts the current generator course-code version", () => {
+    expect(parseGolfCourseInput("g2-p4-h6:family-night", 3, 1)).toEqual({
+      ok: true,
+      value: {
+        generatorVersion: 2,
+        par: 4,
+        holeCount: 6,
+        seed: "family-night",
+        courseCode: "g2-p4-h6:family-night",
+      },
+    });
+  });
+
   it("reports unsupported course-code versions as data", () => {
-    expect(parseGolfCourseInput("g2-p4-h6:family-night", 4, 6)).toEqual({
+    expect(parseGolfCourseInput("g3-p4-h6:family-night", 4, 6)).toEqual({
       ok: false,
-      error: { code: "unsupported_version", generatorVersion: 2 },
+      error: { code: "unsupported_version", generatorVersion: 3 },
     });
   });
 
@@ -66,7 +79,7 @@ describe("parseGolfCourseInput", () => {
       ok: true,
       value: {
         seed: "g1-p4-family-night",
-        courseCode: "g1-p4-h6:g1-p4-family-night",
+        courseCode: "g2-p4-h6:g1-p4-family-night",
       },
     });
   });

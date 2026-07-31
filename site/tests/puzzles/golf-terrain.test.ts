@@ -108,6 +108,37 @@ describe("golf terrain geometry", () => {
     expect(slopeAt(hole, { column: 10, row: 9 })).toBeUndefined();
   });
 
+  it("uses g2 region cells as the canonical slope lookup", () => {
+    const regionHole = {
+      width: hole.width,
+      height: hole.height,
+      tee: hole.tee,
+      hole: hole.hole,
+      terrainPatches: hole.terrainPatches,
+      trees: hole.trees,
+      slopeRegions: [
+        {
+          cells: [
+            { column: 10, row: 10 },
+            { column: 11, row: 10 },
+          ],
+          direction: "SW" as const,
+        },
+      ],
+      par: hole.par,
+    };
+
+    expect(slopeAt(regionHole, { column: 10, row: 10 })).toEqual({
+      position: { column: 10, row: 10 },
+      direction: "SW",
+    });
+    expect(slopeAt(regionHole, { column: 11, row: 10 })).toEqual({
+      position: { column: 11, row: 10 },
+      direction: "SW",
+    });
+    expect(slopeAt(regionHole, { column: 12, row: 10 })).toBeUndefined();
+  });
+
   it("rejects unsafe tree queries even when the layout has no trees", () => {
     const withoutFeatures = { ...hole, trees: [], slopes: [] };
 

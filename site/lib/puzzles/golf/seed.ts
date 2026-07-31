@@ -8,7 +8,7 @@ import type {
   GolfSeedFailure,
 } from "./types";
 
-const CURRENT_GENERATOR_VERSION: GolfGeneratorVersion = 1;
+export const CURRENT_GOLF_GENERATOR_VERSION: GolfGeneratorVersion = 2;
 const FNV1A_OFFSET_BASIS = 0x811c_9dc5;
 const FNV1A_PRIME = 0x0100_0193;
 const MAX_SEED_CODE_POINTS = 64;
@@ -61,6 +61,12 @@ export function isGolfHoleCount(value: number): value is GolfHoleCount {
   return value === 1 || value === 3 || value === 6 || value === 9;
 }
 
+export function isGolfGeneratorVersion(
+  value: number,
+): value is GolfGeneratorVersion {
+  return value === 1 || value === 2;
+}
+
 export function parseGolfCourseInput(
   value: string,
   selectedPar: GolfPar,
@@ -78,7 +84,7 @@ export function parseGolfCourseInput(
 
     return createCourseIdentity(
       normalizedInput,
-      CURRENT_GENERATOR_VERSION,
+      CURRENT_GOLF_GENERATOR_VERSION,
       selectedPar,
       selectedHoleCount,
     );
@@ -89,7 +95,7 @@ export function parseGolfCourseInput(
   if (!Number.isSafeInteger(generatorVersion)) {
     return { ok: false, error: { code: "malformed_course_code" } };
   }
-  if (generatorVersion !== CURRENT_GENERATOR_VERSION) {
+  if (!isGolfGeneratorVersion(generatorVersion)) {
     return {
       ok: false,
       error: { code: "unsupported_version", generatorVersion },
@@ -104,7 +110,7 @@ export function parseGolfCourseInput(
 
   return createCourseIdentity(
     normalizeGolfSeed(rawSeed),
-    CURRENT_GENERATOR_VERSION,
+    generatorVersion,
     par,
     holeCount,
   );
@@ -142,12 +148,12 @@ export function buildGolfCourseIdentity(
   holeCount: GolfHoleCount,
 ): GolfCourseIdentity {
   return {
-    generatorVersion: CURRENT_GENERATOR_VERSION,
+    generatorVersion: CURRENT_GOLF_GENERATOR_VERSION,
     par,
     holeCount,
     seed: validatedSeed,
     courseCode: formatCourseCode(
-      CURRENT_GENERATOR_VERSION,
+      CURRENT_GOLF_GENERATOR_VERSION,
       par,
       holeCount,
       validatedSeed,

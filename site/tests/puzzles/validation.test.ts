@@ -267,11 +267,11 @@ describe("validateGolfSelection", () => {
     expect(validateGolfSelection(validGolfSelection)).toEqual({
       ok: true,
       value: {
-        generatorVersion: 1,
+        generatorVersion: 2,
         par: 4,
         holeCount: 6,
         seed: "family-night",
-        courseCode: "g1-p4-h6:family-night",
+        courseCode: "g2-p4-h6:family-night",
       },
     });
   });
@@ -337,7 +337,7 @@ describe("validateGolfSelection", () => {
         {
           field: "seed",
           message:
-            "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.",
+            "That looks like a course code but is not one. Use the form g2-p4-h6:your-seed, or enter plain seed text.",
         },
       ],
     });
@@ -363,7 +363,7 @@ describe("validateGolfSelection", () => {
   });
 
   it.each([
-    "g2-p4-h6:family-night",
+    "g3-p4-h6:family-night",
     "g1-p4-h6:",
     "g999999999999999999999999999999-p4-h6:family-night",
   ])("reports %s as an unusable course code", (seed) => {
@@ -384,7 +384,7 @@ describe("validateGolfSelection", () => {
     expect(
       validateGolfSelection({
         ...validGolfSelection,
-        seed: "g2-p4-h6:family-night",
+        seed: "g3-p4-h6:family-night",
       }),
     ).toEqual({
       ok: false,
@@ -392,7 +392,7 @@ describe("validateGolfSelection", () => {
         {
           field: "seed",
           message:
-            "This course code was made by Golf generator version 2, which this app cannot build. Use a version 1 code or a plain seed.",
+            "This course code was made by Golf generator version 3, which this app cannot build. Use a version 1 or 2 code, or a plain seed.",
         },
       ],
     });
@@ -407,7 +407,7 @@ describe("validateGolfSelection", () => {
         {
           field: "seed",
           message:
-            "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.",
+            "That looks like a course code but is not one. Use the form g2-p4-h6:your-seed, or enter plain seed text.",
         },
       ],
     });
@@ -477,11 +477,11 @@ describe("validateGolfSelection", () => {
     ).toEqual({
       ok: true,
       value: {
-        generatorVersion: 1,
+        generatorVersion: 2,
         par: 4,
         holeCount: 6,
         seed: "club:night",
-        courseCode: "g1-p4-h6:club:night",
+        courseCode: "g2-p4-h6:club:night",
       },
     });
   });
