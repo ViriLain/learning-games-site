@@ -61,8 +61,17 @@ const GOLF_IDENTITY = {
   courseCode: "g1-p3-h1:worker-test",
 } as const;
 
+const CURRENT_GOLF_IDENTITY = {
+  generatorVersion: 2,
+  par: 3,
+  holeCount: 1,
+  seed: "topology-browser-qa",
+  courseCode: "g2-p3-h1:topology-browser-qa",
+} as const;
+
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("puzzle generation Worker boundary", () => {
@@ -109,12 +118,15 @@ describe("puzzle generation Worker boundary", () => {
     });
   });
 
-  it("generates a deterministic Golf course array from its identity", () => {
+  it.each([
+    ["g1 compatibility", GOLF_IDENTITY],
+    ["current g2", CURRENT_GOLF_IDENTITY],
+  ] as const)("generates a deterministic %s Golf course from its identity", (_label, identity) => {
     const request = {
       id: 9,
       type: "generate" as const,
       puzzleType: "golf" as const,
-      identity: GOLF_IDENTITY,
+      identity,
     };
 
     const first = executeGenerationRequest(request);
@@ -132,14 +144,71 @@ describe("puzzle generation Worker boundary", () => {
       first.puzzleType === "golf" &&
       first.result.ok
     ) {
-      expect(first.result.value).toMatchObject(GOLF_IDENTITY);
-      expect(first.result.value.holes).toHaveLength(GOLF_IDENTITY.holeCount);
+      expect(first.result.value).toMatchObject(identity);
+      expect(first.result.value.holes).toHaveLength(identity.holeCount);
       expect(
         first.result.value.holes.every(
-          (hole) => hole.par === GOLF_IDENTITY.par,
+          (hole) => hole.par === identity.par,
         ),
       ).toBe(true);
+      if (identity.generatorVersion === 2) {
+        expect(
+          first.result.value.holes.every(
+            (hole) =>
+              hole.slopes === undefined &&
+              hole.slopeRegions !== undefined &&
+              hole.slopeRegions.length >= 2,
+          ),
+        ).toBe(true);
+        expect(
+          first.result.value.holes.every((hole) =>
+            hole.solution.some(
+              (stroke) => (stroke.slopeRolls?.length ?? 0) > 0,
+            ),
+          ),
+        ).toBe(true);
+      }
     }
+  });
+
+  it("executes the real Worker entry module for a current g2 request", async () => {
+    vi.resetModules();
+    const postMessage = vi.fn();
+    const workerScope = {
+      onmessage: null as
+        | ((event: MessageEvent<GenerationWorkerRequest>) => void)
+        | null,
+      postMessage,
+    };
+    vi.stubGlobal("self", workerScope);
+    await import("../../workers/generation.worker");
+
+    const request = {
+      id: 10,
+      type: "generate" as const,
+      puzzleType: "golf" as const,
+      identity: CURRENT_GOLF_IDENTITY,
+    };
+    workerScope.onmessage?.(
+      new MessageEvent("message", {
+        data: request,
+      }),
+    );
+
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    const [response] = postMessage.mock.calls[0] as [unknown];
+    expect(response).toMatchObject({
+      id: 10,
+      type: "result",
+      puzzleType: "golf",
+      result: {
+        ok: true,
+        value: {
+          generatorVersion: 2,
+          courseCode: CURRENT_GOLF_IDENTITY.courseCode,
+        },
+      },
+    });
   });
 
   it("reuses one Worker and correlates sequential batch responses", async () => {
@@ -156,7 +225,7 @@ describe("puzzle generation Worker boundary", () => {
     });
     const golf = await client.generate({
       puzzleType: "golf",
-      identity: GOLF_IDENTITY,
+      identity: CURRENT_GOLF_IDENTITY,
     });
 
     expect(workerFactory).toHaveBeenCalledTimes(1);

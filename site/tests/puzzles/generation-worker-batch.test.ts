@@ -17,11 +17,47 @@ const GOLF_IDENTITY = {
   courseCode: "g1-p3-h1:worker-test",
 } as const;
 
+const CURRENT_GOLF_IDENTITY = {
+  generatorVersion: 2,
+  par: 3,
+  holeCount: 1,
+  seed: "topology-browser-qa",
+  courseCode: "g2-p3-h1:topology-browser-qa",
+} as const;
+
 const golfGeneration = generateGolfCourse(GOLF_IDENTITY);
 if (!golfGeneration.ok) {
   throw new Error("Golf Worker test identity must generate successfully.");
 }
 const GOLF_COURSE = golfGeneration.value;
+
+const EMPTY_SOLUTION_GOLF_COURSE = {
+  ...GOLF_COURSE,
+  holes: [
+    {
+      ...GOLF_COURSE.holes[0]!,
+      solution: [],
+    },
+  ],
+};
+
+const ILLEGAL_SOLUTION_GOLF_COURSE = {
+  ...GOLF_COURSE,
+  holes: [
+    {
+      ...GOLF_COURSE.holes[0]!,
+      solution: GOLF_COURSE.holes[0]!.solution.map((stroke, index) =>
+        index === 0 ? { ...stroke, requestedDistance: 999 } : stroke,
+      ),
+    },
+  ],
+};
+
+const currentGolfGeneration = generateGolfCourse(CURRENT_GOLF_IDENTITY);
+if (!currentGolfGeneration.ok) {
+  throw new Error("Current Golf Worker test identity must generate successfully.");
+}
+const CURRENT_GOLF_COURSE = currentGolfGeneration.value;
 
 const workerMocks = vi.hoisted(() => {
   const clientQueue: GenerationWorkerClient[] = [];
@@ -89,6 +125,38 @@ describe("shared generation Worker lifecycle", () => {
     expect(result).toEqual({ ok: true, value: GOLF_COURSE });
   });
 
+  it("preserves the current g2 topology and chain metadata across the Worker boundary", async () => {
+    const response = {
+      id: 1,
+      type: "result",
+      puzzleType: "golf",
+      result: { ok: true, value: CURRENT_GOLF_COURSE },
+    } satisfies GenerationWorkerResponse;
+    const generate = vi.fn(async () => response);
+    workerMocks.clientQueue.push({ generate, dispose: vi.fn() });
+    const { generateGolfCourseInWorker } = await loadBatchModule();
+
+    const result = await generateGolfCourseInWorker(CURRENT_GOLF_IDENTITY);
+
+    expect(generate).toHaveBeenCalledExactlyOnceWith({
+      puzzleType: "golf",
+      identity: CURRENT_GOLF_IDENTITY,
+    });
+    expect(result).toEqual({ ok: true, value: CURRENT_GOLF_COURSE });
+    if (result.ok) {
+      expect(result.value.generatorVersion).toBe(2);
+      expect(result.value.holes[0]?.slopes).toBeUndefined();
+      expect(result.value.holes[0]?.slopeRegions?.length).toBeGreaterThanOrEqual(
+        2,
+      );
+      expect(
+        result.value.holes[0]?.solution.some(
+          (stroke) => (stroke.slopeRolls?.length ?? 0) > 0,
+        ),
+      ).toBe(true);
+    }
+  });
+
   it.each([
     [
       "wrong puzzle result",
@@ -119,6 +187,51 @@ describe("shared generation Worker lifecycle", () => {
     await expect(generateGolfCourseInWorker(GOLF_IDENTITY)).rejects.toEqual(
       new Error("Generation Worker returned an invalid Golf response."),
     );
+  });
+
+  it.each([
+    ["a null success value", null],
+    ["a course from a different identity", CURRENT_GOLF_COURSE],
+    ["an empty solution route", EMPTY_SOLUTION_GOLF_COURSE],
+    ["an illegal solution route", ILLEGAL_SOLUTION_GOLF_COURSE],
+  ] as const)("rejects %s and disposes the corrupt Worker", async (_label, value) => {
+    const response = {
+      id: 1,
+      type: "result",
+      puzzleType: "golf",
+      result: { ok: true, value },
+    } as unknown as GenerationWorkerResponse;
+    const dispose = vi.fn();
+    workerMocks.clientQueue.push({
+      generate: vi.fn(async () => response),
+      dispose,
+    });
+    const { generateGolfCourseInWorker } = await loadBatchModule();
+
+    await expect(generateGolfCourseInWorker(GOLF_IDENTITY)).rejects.toThrow(
+      "Generation Worker returned an invalid Golf payload.",
+    );
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a malformed Golf failure payload before it reaches UI state", async () => {
+    const response = {
+      id: 1,
+      type: "result",
+      puzzleType: "golf",
+      result: { ok: false, error: null },
+    } as unknown as GenerationWorkerResponse;
+    const dispose = vi.fn();
+    workerMocks.clientQueue.push({
+      generate: vi.fn(async () => response),
+      dispose,
+    });
+    const { generateGolfCourseInWorker } = await loadBatchModule();
+
+    await expect(generateGolfCourseInWorker(GOLF_IDENTITY)).rejects.toThrow(
+      "Generation Worker returned an invalid Golf payload.",
+    );
+    expect(dispose).toHaveBeenCalledTimes(1);
   });
 
   it("replaces a fatally failed client once without letting concurrent failures close the replacement", async () => {

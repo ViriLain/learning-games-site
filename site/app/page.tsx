@@ -55,7 +55,7 @@ export default function Home() {
             />
             <PuzzleCard
               accent="green"
-              description="Plot a route from tee to hole across terrain, trees, and slopes. One seeded course, two ways to play."
+              description="Plot a route from tee to hole across terrain, trees, and broad connected slope regions. One seeded course, two ways to play."
               href="/golf"
               linkLabel="Make a Golf course"
               puzzleType="golf"

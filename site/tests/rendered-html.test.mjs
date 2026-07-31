@@ -181,8 +181,21 @@ test("server-renders the Golf generator route", async () => {
   );
   assert.match(
     html,
-    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate seeded Golf puzzles for printable Dice Golf and Speed Golf courses\.["'])[^>]*>/i,
+    /<meta(?=[^>]*\bname=["']description["'])(?=[^>]*\bcontent=["']Generate seeded printable Golf puzzles with broad slope regions for Dice Golf and Speed Golf\.["'])[^>]*>/i,
   );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:image["'])(?=[^>]*\bcontent=["'][^"']*\/og-golf-topology\.jpg["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:image:width["'])(?=[^>]*\bcontent=["']1200["'])[^>]*>/i,
+  );
+  assert.match(
+    html,
+    /<meta(?=[^>]*\bproperty=["']og:image:height["'])(?=[^>]*\bcontent=["']800["'])[^>]*>/i,
+  );
+  await access(new URL("../public/og-golf-topology.jpg", import.meta.url));
   assert.match(html, /<form\b[^>]*class="generator-form"/i);
   assert.match(html, /name="par"/i);
   assert.match(html, /name="holeCount"/i);

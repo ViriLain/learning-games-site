@@ -6,13 +6,14 @@ import {
 } from "../../lib/puzzles/golf/solver";
 import type {
   GolfCoordinate,
-  GolfHoleLayout,
   GolfTerrainPatch,
+  GolfVersionOneHoleLayout,
+  GolfVersionTwoHoleLayout,
 } from "../../lib/puzzles/golf/types";
 
 function layout(
-  overrides: Partial<GolfHoleLayout> = {},
-): GolfHoleLayout {
+  overrides: Partial<GolfVersionOneHoleLayout> = {},
+): GolfVersionOneHoleLayout {
   return {
     width: 8,
     height: 1,
@@ -21,6 +22,22 @@ function layout(
     terrainPatches: [],
     trees: [],
     slopes: [],
+    par: 3,
+    ...overrides,
+  };
+}
+
+function chainedLayout(
+  overrides: Partial<GolfVersionTwoHoleLayout> = {},
+): GolfVersionTwoHoleLayout {
+  return {
+    width: 8,
+    height: 3,
+    tee: { column: 0, row: 1 },
+    hole: { column: 7, row: 1 },
+    terrainPatches: [],
+    trees: [],
+    slopeRegions: [],
     par: 3,
     ...overrides,
   };
@@ -60,6 +77,38 @@ function treesOutside(
 }
 
 describe("solveGolfHole", () => {
+  it("resolves a three-cell g2 slope chain as one coordinate-state edge", () => {
+    const golfLayout = chainedLayout({
+      slopeRegions: [
+        {
+          direction: "E",
+          cells: [3, 4, 5].flatMap((column) =>
+            [0, 1, 2].map((row) => ({ column, row })),
+          ),
+        },
+      ],
+    });
+
+    const solution = solveGolfHole(golfLayout, 2);
+
+    expect(solution).toHaveLength(2);
+    expect(solution?.[0]).toMatchObject({
+      club: "iron",
+      direction: "E",
+      requestedLanding: { column: 3, row: 1 },
+      resolvedLanding: { column: 6, row: 1 },
+      slopeRoll: "E",
+      slopeRolls: ["E", "E", "E"],
+      completesHole: false,
+    });
+    expect(solution?.[1]).toMatchObject({
+      club: "putter",
+      direction: "E",
+      resolvedLanding: golfLayout.hole,
+      completesHole: true,
+    });
+  });
+
   it("reconstructs a straight shortest Speed route at exactly Par 3", () => {
     const route = solveGolfHole(layout());
 

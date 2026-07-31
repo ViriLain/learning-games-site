@@ -294,7 +294,7 @@ export function validateKenKenSelection(
 }
 
 const MALFORMED_COURSE_CODE_MESSAGE =
-  "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.";
+  "That looks like a course code but is not one. Use the form g2-p4-h6:your-seed, or enter plain seed text.";
 
 /**
  * `wasCourseCode` matters because the same parser failure means different things
@@ -307,7 +307,7 @@ function describeGolfSeedFailure(
 ): string {
   switch (failure.code) {
     case "unsupported_version":
-      return `This course code was made by Golf generator version ${failure.generatorVersion}, which this app cannot build. Use a version 1 code or a plain seed.`;
+      return `This course code was made by Golf generator version ${failure.generatorVersion}, which this app cannot build. Use a version 1 or 2 code, or a plain seed.`;
     case "malformed_course_code":
       return MALFORMED_COURSE_CODE_MESSAGE;
     case "invalid_seed":

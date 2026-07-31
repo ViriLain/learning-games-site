@@ -93,10 +93,19 @@ export function GolfAnswerKey({ course, visible }: GolfAnswerKeyProps) {
                 <p>Direction: {stroke.direction}</p>
                 <p>Requested distance: {stroke.requestedDistanceLabel}</p>
                 <p>Requested coordinate: {stroke.requestedLandingLabel}</p>
-                <p>
-                  Slope effect:{" "}
-                  {stroke.slopeRoll === null ? "none" : stroke.slopeRoll}
-                </p>
+                {course.generatorVersion === 2 ? (
+                  <p>
+                    Slope flow:{" "}
+                    {stroke.slopeRolls === undefined
+                      ? "none"
+                      : stroke.slopeRolls.join(" → ")}
+                  </p>
+                ) : (
+                  <p>
+                    Slope effect:{" "}
+                    {stroke.slopeRoll === null ? "none" : stroke.slopeRoll}
+                  </p>
+                )}
                 <p>Overshoot: {stroke.overshoot ? "one space" : "none"}</p>
                 <p>Final coordinate: {stroke.resolvedLandingLabel}</p>
               </li>

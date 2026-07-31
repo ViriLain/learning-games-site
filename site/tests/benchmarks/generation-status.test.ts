@@ -66,11 +66,11 @@ describe("generation benchmark status", () => {
 
     for (const { identity } of GOLF_BENCHMARK_WORKLOADS) {
       expect(identity).toEqual({
-        generatorVersion: 1,
+        generatorVersion: 2,
         par: identity.par,
         holeCount: identity.holeCount,
         seed: `benchmark-golf-par-${identity.par}-holes-${identity.holeCount}`,
-        courseCode: `g1-p${identity.par}-h${identity.holeCount}:benchmark-golf-par-${identity.par}-holes-${identity.holeCount}`,
+        courseCode: `g2-p${identity.par}-h${identity.holeCount}:benchmark-golf-par-${identity.par}-holes-${identity.holeCount}`,
       });
     }
   });
@@ -92,25 +92,42 @@ describe("generation benchmark status", () => {
     const second = deriveGolfBenchmarkSampleIdentity(baseIdentity, 0x13);
 
     expect(first).toEqual({
-      generatorVersion: 1,
+      generatorVersion: 2,
       par: 4,
       holeCount: 1,
       seed: "benchmark-golf-par-4-holes-1-sample-00000012",
       courseCode:
-        "g1-p4-h1:benchmark-golf-par-4-holes-1-sample-00000012",
+        "g2-p4-h1:benchmark-golf-par-4-holes-1-sample-00000012",
     });
     expect(second).toEqual({
-      generatorVersion: 1,
+      generatorVersion: 2,
       par: 4,
       holeCount: 1,
       seed: "benchmark-golf-par-4-holes-1-sample-00000013",
       courseCode:
-        "g1-p4-h1:benchmark-golf-par-4-holes-1-sample-00000013",
+        "g2-p4-h1:benchmark-golf-par-4-holes-1-sample-00000013",
     });
     expect(
       deriveGolfBenchmarkSampleIdentity(baseIdentity, 0x12),
     ).toEqual(first);
     expect(second).not.toEqual(first);
+  });
+
+  it("preserves an explicit g1 identity when deriving a compatibility sample", () => {
+    const legacyIdentity = {
+      generatorVersion: 1,
+      par: 4,
+      holeCount: 1,
+      seed: "benchmark-golf-g1-compatibility",
+      courseCode: "g1-p4-h1:benchmark-golf-g1-compatibility",
+    } as const;
+
+    expect(deriveGolfBenchmarkSampleIdentity(legacyIdentity, 0x12)).toEqual({
+      ...legacyIdentity,
+      seed: "benchmark-golf-g1-compatibility-sample-00000012",
+      courseCode:
+        "g1-p4-h1:benchmark-golf-g1-compatibility-sample-00000012",
+    });
   });
 
   describe("engine calibration", () => {

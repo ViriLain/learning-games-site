@@ -1,8 +1,13 @@
 import type { Result } from "../result";
 import { createSeededRandom, type RandomSource } from "../random";
-import { GOLF_DIRECTIONS, enumerateSpeedGolfStrokes } from "./rules";
+import {
+  GOLF_DIRECTIONS,
+  enumerateSpeedGolfStrokes,
+  traceGolfSlopeChain,
+} from "./rules";
 import {
   deriveGolfHoleSeed,
+  isGolfGeneratorVersion,
   isGolfHoleCount,
   isGolfPar,
   parseGolfCourseInput,
@@ -23,12 +28,14 @@ import type {
   GolfClub,
   GolfCoordinate,
   GolfCourseIdentity,
+  GolfDirection,
   GolfGenerationFailure,
   GolfGenerationResult,
   GolfHole,
   GolfHoleLayout,
   GolfPar,
   GolfSlope,
+  GolfSlopeRegion,
   GolfStroke,
   GolfTerrainPatch,
 } from "./types";
@@ -64,6 +71,10 @@ const MINIMUM_SAND_POINTS = 2;
 const MINIMUM_WATER_POINTS = 3;
 const MINIMUM_TREES = 4;
 const MINIMUM_SLOPES = 1;
+const MINIMUM_SLOPE_REGIONS = 2;
+const MAXIMUM_SLOPE_REGIONS = 3;
+const MINIMUM_SLOPE_REGION_POINTS = 6;
+const MAXIMUM_SLOPE_REGION_POINTS = 15;
 const MINIMUM_ENDPOINT_CLEARANCE = 2;
 
 /** How far off the tee-to-hole line a point feature still counts as "on route". */
@@ -128,6 +139,14 @@ export function validateGolfCandidate(
   expectedPar: GolfPar,
   solverNodeBudget: number = DEFAULT_SOLVER_NODE_BUDGET,
 ): Result<readonly GolfStroke[], GolfCandidateRejection> {
+  if (layout.slopeRegions !== undefined) {
+    return validateVersionTwoGolfCandidate(
+      layout,
+      expectedPar,
+      solverNodeBudget,
+    );
+  }
+
   assertGolfPar(expectedPar);
   assertPositiveSafeInteger(solverNodeBudget, "Golf solver node budget");
 
@@ -157,6 +176,57 @@ export function validateGolfCandidate(
         code: "wrong_par",
         expectedPar,
         actualPar: solution.length,
+      },
+    };
+  }
+
+  return { ok: true, value: solution };
+}
+
+export function validateVersionTwoGolfCandidate(
+  layout: GolfHoleLayout,
+  expectedPar: GolfPar,
+  solverNodeBudget: number = DEFAULT_SOLVER_NODE_BUDGET,
+): Result<readonly GolfStroke[], GolfCandidateRejection> {
+  assertGolfPar(expectedPar);
+  assertPositiveSafeInteger(solverNodeBudget, "Golf solver node budget");
+
+  const reasons = validateVersionTwoStaticFeatures(layout, expectedPar);
+  if (reasons.length > 0) {
+    return { ok: false, error: { code: "invalid_features", reasons } };
+  }
+
+  if (!hasPuttOnlyRoute(layout)) {
+    return {
+      ok: false,
+      error: { code: "invalid_features", reasons: ["no_putt_route"] },
+    };
+  }
+
+  const solution = solveGolfHole(layout, solverNodeBudget);
+  if (solution === null) {
+    throw new Error(
+      "Golf solver returned no solution after putt-only connectivity was established.",
+    );
+  }
+
+  if (solution.length !== expectedPar) {
+    return {
+      ok: false,
+      error: {
+        code: "wrong_par",
+        expectedPar,
+        actualPar: solution.length,
+      },
+    };
+  }
+
+  if (!solution.some((stroke) => (stroke.slopeRolls?.length ?? 0) > 0)) {
+    return {
+      ok: false,
+      error: {
+        code: "invalid_features",
+        reasons: ["no_slope_interaction"],
       },
     };
   }
@@ -196,6 +266,14 @@ export function generateGolfCourse(
   switch (identity.generatorVersion) {
     case 1:
       return generateVersionOneCourse(
+        identity,
+        maxAttempts,
+        solverNodeBudget,
+        timeBudgetMs,
+        clock,
+      );
+    case 2:
+      return generateVersionTwoCourse(
         identity,
         maxAttempts,
         solverNodeBudget,
@@ -287,6 +365,80 @@ function generateVersionOneCourse(
   return { ok: true, value: { ...identity, holes } };
 }
 
+function generateVersionTwoCourse(
+  identity: GolfCourseIdentity,
+  maxAttempts: number,
+  solverNodeBudget: number,
+  timeBudgetMs: number,
+  clock: () => number,
+): GolfGenerationResult {
+  const startedAt = clock();
+  const holes: GolfHole[] = [];
+  const deadlineFailure = (
+    holeNumber: number,
+    attempts: number,
+  ): GolfGenerationFailure | null => {
+    const elapsedMs = clock() - startedAt;
+    return elapsedMs >= timeBudgetMs
+      ? timeBudgetExhausted(identity, holeNumber, attempts, elapsedMs)
+      : null;
+  };
+
+  for (let holeNumber = 1; holeNumber <= identity.holeCount; holeNumber += 1) {
+    const holeBoundaryFailure = deadlineFailure(holeNumber, 0);
+    if (holeBoundaryFailure !== null) {
+      return { ok: false, error: holeBoundaryFailure };
+    }
+
+    const random = createSeededRandom(
+      deriveGolfHoleSeed(identity.seed, holeNumber),
+    );
+    let acceptedHole: GolfHole | null = null;
+    let attempt = 0;
+
+    for (; attempt < maxAttempts; attempt += 1) {
+      if (attempt > 0) {
+        const retryBoundaryFailure = deadlineFailure(holeNumber, attempt);
+        if (retryBoundaryFailure !== null) {
+          return { ok: false, error: retryBoundaryFailure };
+        }
+      }
+
+      const layout = buildVersionTwoCandidate(identity.par, random);
+      const validation = validateGolfCandidate(
+        layout,
+        identity.par,
+        solverNodeBudget,
+      );
+
+      const validationFailure = deadlineFailure(holeNumber, attempt + 1);
+      if (validationFailure !== null) {
+        return { ok: false, error: validationFailure };
+      }
+
+      if (validation.ok) {
+        acceptedHole = {
+          ...layout,
+          holeNumber,
+          solution: validation.value,
+        };
+        break;
+      }
+    }
+
+    if (acceptedHole === null) {
+      return {
+        ok: false,
+        error: retryExhausted(identity, holeNumber, attempt),
+      };
+    }
+
+    holes.push(acceptedHole);
+  }
+
+  return { ok: true, value: { ...identity, holes } };
+}
+
 function buildVersionOneCandidate(
   par: GolfPar,
   random: RandomSource,
@@ -341,6 +493,68 @@ function buildVersionOneCandidate(
   return {
     ...withTrees,
     slopes: sampleSlopes(random, withTrees, pool),
+  };
+}
+
+function buildVersionTwoCandidate(
+  par: GolfPar,
+  random: RandomSource,
+): GolfHoleLayout {
+  const { width, height } = DIMENSIONS_BY_PAR[par];
+  const { minimum, maximum } = separationBounds(par);
+  const separation = random.int(minimum, maximum);
+  const lastRow = height - 2;
+  const lastColumn = width - 2;
+  const teeRow = clamp(
+    Math.round((height - 1 - separation) / 2) + random.int(-2, 2),
+    1,
+    lastRow - separation,
+  );
+  const drift =
+    random.int(-1, 1) * random.int(2, Math.min(separation, width - 3));
+  const corridorCenter = Math.round((width - 1) / 2) + random.int(-2, 2);
+  const teeColumn = clamp(
+    corridorCenter - Math.round(drift / 2),
+    1,
+    lastColumn,
+  );
+  const tee: GolfCoordinate = { column: teeColumn, row: teeRow };
+  const hole: GolfCoordinate = {
+    column: clamp(teeColumn + drift, 1, lastColumn),
+    row: teeRow + separation,
+  };
+
+  const dimensions = { width, height };
+  const terrainPatches = sampleTerrainPatches(random, dimensions, tee, hole);
+  const featureless: GolfHoleLayout = {
+    width,
+    height,
+    tee,
+    hole,
+    terrainPatches,
+    trees: [],
+    slopeRegions: [],
+    par,
+  };
+  const pool = pointFeaturePool(featureless);
+  const topology = sampleSlopeRegions(random, featureless, pool);
+  const reservedKeys = new Set([
+    ...topology.regions.flatMap(({ cells }) => cells.map(coordinateKey)),
+    ...topology.terminals.map(coordinateKey),
+  ]);
+  const trees = [
+    ...random
+      .shuffle(pool.near.filter((point) => !reservedKeys.has(coordinateKey(point))))
+      .slice(0, random.int(3, 5)),
+    ...random
+      .shuffle(pool.far.filter((point) => !reservedKeys.has(coordinateKey(point))))
+      .slice(0, random.int(1, 2)),
+  ];
+
+  return {
+    ...featureless,
+    trees,
+    slopeRegions: topology.regions,
   };
 }
 
@@ -517,6 +731,147 @@ function sampleSlopes(
   }
 
   return slopes;
+}
+
+interface SampledSlopeRegions {
+  readonly regions: readonly GolfSlopeRegion[];
+  readonly terminals: readonly GolfCoordinate[];
+}
+
+function sampleSlopeRegions(
+  random: RandomSource,
+  layout: GolfHoleLayout,
+  pool: PointFeaturePool,
+): SampledSlopeRegions {
+  const targetRegions = random.int(2, 3);
+  const occupiedCellKeys = new Set<string>();
+  const reservedTerminalKeys = new Set<string>();
+  const regions: GolfSlopeRegion[] = [];
+  const terminals: GolfCoordinate[] = [];
+  const candidates = [
+    ...random.shuffle(pool.near),
+    ...random.shuffle(pool.far),
+  ];
+
+  for (let regionIndex = 0; regionIndex < targetRegions; regionIndex += 1) {
+    let accepted: SlopeRegionCandidate | null = null;
+
+    for (const frontCenter of candidates) {
+      for (const direction of random.shuffle(GOLF_DIRECTIONS)) {
+        const depth = random.int(2, 3);
+        const halfWidth = random.int(1, 2);
+        const candidate = buildSlopeRegion(
+          layout,
+          frontCenter,
+          direction,
+          depth,
+          halfWidth,
+          occupiedCellKeys,
+          reservedTerminalKeys,
+        );
+        if (candidate !== null) {
+          accepted = candidate;
+          break;
+        }
+      }
+      if (accepted !== null) {
+        break;
+      }
+    }
+
+    if (accepted === null) {
+      break;
+    }
+
+    regions.push(accepted.region);
+    for (const cell of accepted.region.cells) {
+      occupiedCellKeys.add(coordinateKey(cell));
+    }
+    for (const terminal of accepted.terminals) {
+      const key = coordinateKey(terminal);
+      if (!reservedTerminalKeys.has(key)) {
+        reservedTerminalKeys.add(key);
+        terminals.push(terminal);
+      }
+    }
+  }
+
+  return { regions, terminals };
+}
+
+interface SlopeRegionCandidate {
+  readonly region: GolfSlopeRegion;
+  readonly terminals: readonly GolfCoordinate[];
+}
+
+function buildSlopeRegion(
+  layout: GolfHoleLayout,
+  frontCenter: GolfCoordinate,
+  direction: GolfDirection,
+  depth: number,
+  halfWidth: number,
+  occupiedCellKeys: ReadonlySet<string>,
+  reservedTerminalKeys: ReadonlySet<string>,
+): SlopeRegionCandidate | null {
+  const directionIndex = GOLF_DIRECTIONS.indexOf(direction);
+  // Cardinal flows use a perpendicular cardinal cross-axis. Diagonal flows use
+  // an adjacent cardinal cross-axis so their parallel lanes still form one
+  // edge-connected printable mask instead of checkerboard islands.
+  const crossOffset = directionIndex % 2 === 0 ? 2 : 1;
+  const crossDirection = GOLF_DIRECTIONS[(directionIndex + crossOffset) % 8];
+  const cells: GolfCoordinate[] = [];
+  const cellKeys = new Set<string>();
+  const terminals: GolfCoordinate[] = [];
+
+  for (let lateral = -halfWidth; lateral <= halfWidth; lateral += 1) {
+    const laneFront = translate(frontCenter, crossDirection, lateral);
+    if (laneFront === null) {
+      return null;
+    }
+
+    const terminal = translate(laneFront, direction, 1);
+    if (
+      terminal === null ||
+      !isInBounds(layout, terminal) ||
+      sameCoordinate(terminal, layout.tee) ||
+      ordinaryTerrainAt(layout, terminal) === "water" ||
+      occupiedCellKeys.has(coordinateKey(terminal))
+    ) {
+      return null;
+    }
+    terminals.push(terminal);
+
+    for (let step = 0; step < depth; step += 1) {
+      const position = translate(laneFront, direction, -step);
+      if (position === null) {
+        return null;
+      }
+      const positionKey = coordinateKey(position);
+      const terrain = ordinaryTerrainAt(layout, position);
+      if (
+        !isInBounds(layout, position) ||
+        occupiedCellKeys.has(positionKey) ||
+        reservedTerminalKeys.has(positionKey) ||
+        cellKeys.has(positionKey) ||
+        terrain === "water" ||
+        terrain === "sand" ||
+        chebyshevDistance(position, layout.tee) <
+          MINIMUM_ENDPOINT_CLEARANCE ||
+        chebyshevDistance(position, layout.hole) < MINIMUM_ENDPOINT_CLEARANCE
+      ) {
+        return null;
+      }
+
+      cellKeys.add(positionKey);
+      cells.push(position);
+    }
+  }
+
+  const orderedCells = [...cells].sort(
+    (first, second) =>
+      first.row - second.row || first.column - second.column,
+  );
+  return { region: { cells: orderedCells, direction }, terminals };
 }
 
 function validateStaticFeatures(
@@ -704,6 +1059,272 @@ function validateStaticFeatures(
   return [...reasons];
 }
 
+function validateVersionTwoStaticFeatures(
+  layout: GolfHoleLayout,
+  expectedPar: GolfPar,
+): readonly GolfCandidateFeatureIssue[] {
+  const reasons = new Set<GolfCandidateFeatureIssue>();
+  const dimensions = DIMENSIONS_BY_PAR[expectedPar];
+  const dimensionsValid =
+    isPositiveSafeInteger(layout.width) && isPositiveSafeInteger(layout.height);
+
+  if (
+    !dimensionsValid ||
+    layout.width !== dimensions.width ||
+    layout.height !== dimensions.height
+  ) {
+    reasons.add("invalid_dimensions");
+  }
+  if (!isGolfPar(layout.par) || layout.par !== expectedPar) {
+    reasons.add("invalid_par");
+  }
+
+  const terrainPatchesAreArray = Array.isArray(layout.terrainPatches);
+  const treesAreArray = Array.isArray(layout.trees);
+  const hasLegacySlopes = Object.prototype.hasOwnProperty.call(
+    layout,
+    "slopes",
+  );
+  const slopeRegionsValue = (
+    layout as { readonly slopeRegions?: unknown }
+  ).slopeRegions;
+  const slopeRegionsAreArray = Array.isArray(slopeRegionsValue);
+  const terrainPatches = terrainPatchesAreArray
+    ? [...layout.terrainPatches]
+    : [];
+  const trees = treesAreArray ? [...layout.trees] : [];
+  const slopeRegions = slopeRegionsAreArray
+    ? ([...slopeRegionsValue] as GolfSlopeRegion[])
+    : [];
+  const patchesValid =
+    terrainPatchesAreArray &&
+    dimensionsValid &&
+    terrainPatches.every(
+      (patch) =>
+        patch !== null &&
+        typeof patch === "object" &&
+        PATCH_TERRAINS.has(patch.terrain) &&
+        isCoordinate(patch.center) &&
+        isCoordinateInBounds(layout, patch.center) &&
+        isPositiveSafeInteger(patch.radiusColumns) &&
+        patch.radiusColumns <= layout.width &&
+        isPositiveSafeInteger(patch.radiusRows) &&
+        patch.radiusRows <= layout.height,
+    );
+  if (!patchesValid) {
+    reasons.add("invalid_terrain_patch");
+  }
+
+  const teeValid =
+    dimensionsValid &&
+    isCoordinate(layout.tee) &&
+    isCoordinateInBounds(layout, layout.tee);
+  const holeValid =
+    dimensionsValid &&
+    isCoordinate(layout.hole) &&
+    isCoordinateInBounds(layout, layout.hole);
+  const treesValid =
+    treesAreArray &&
+    dimensionsValid &&
+    trees.every(
+      (tree) => isCoordinate(tree) && isCoordinateInBounds(layout, tree),
+    );
+  const regionCollectionSizeValid =
+    slopeRegionsAreArray &&
+    slopeRegions.length >= MINIMUM_SLOPE_REGIONS &&
+    slopeRegions.length <= MAXIMUM_SLOPE_REGIONS;
+  const slopeRegionsValid =
+    regionCollectionSizeValid &&
+    dimensionsValid &&
+    slopeRegions.every(
+      (region) =>
+        region !== null &&
+        typeof region === "object" &&
+        GOLF_DIRECTIONS.includes(region.direction) &&
+        Array.isArray(region.cells) &&
+        region.cells.length >= MINIMUM_SLOPE_REGION_POINTS &&
+        region.cells.length <= MAXIMUM_SLOPE_REGION_POINTS &&
+        [...region.cells].every(
+          (cell) =>
+            isCoordinate(cell) && isCoordinateInBounds(layout, cell),
+        ),
+    );
+  const slopeCells = slopeRegionsValid
+    ? slopeRegions.flatMap(({ cells }) => [...cells])
+    : [];
+
+  if (!teeValid || !holeValid || !treesValid || !slopeRegionsValid) {
+    reasons.add("invalid_point_feature");
+  }
+  if (hasLegacySlopes) {
+    reasons.add("invalid_slope_region");
+  }
+  if (
+    !slopeRegionsAreArray ||
+    slopeRegions.length < MINIMUM_SLOPE_REGIONS
+  ) {
+    reasons.add("insufficient_slope_regions");
+  }
+  if (!slopeRegionsValid) {
+    reasons.add("invalid_slope_region");
+  }
+
+  if (teeValid && holeValid) {
+    const { minimum, maximum } = separationBounds(expectedPar);
+    const separation = chebyshevDistance(layout.tee, layout.hole);
+    if (
+      layout.tee.row >= layout.hole.row ||
+      separation < minimum ||
+      separation > maximum
+    ) {
+      reasons.add("invalid_endpoint_placement");
+    }
+  }
+
+  if (teeValid && holeValid && treesValid && slopeRegionsValid) {
+    const pointKeys = [
+      coordinateKey(layout.tee),
+      coordinateKey(layout.hole),
+      ...trees.map(coordinateKey),
+      ...slopeCells.map(coordinateKey),
+    ];
+    if (new Set(pointKeys).size !== pointKeys.length) {
+      reasons.add("duplicate_point_feature");
+    }
+
+    if (
+      [...trees, ...slopeCells].some(
+        (feature) =>
+          chebyshevDistance(feature, layout.tee) <
+            MINIMUM_ENDPOINT_CLEARANCE ||
+          chebyshevDistance(feature, layout.hole) <
+            MINIMUM_ENDPOINT_CLEARANCE,
+      )
+    ) {
+      reasons.add("feature_too_close_to_endpoint");
+    }
+  }
+
+  if (new Set(trees.filter(isCoordinate).map(coordinateKey)).size < MINIMUM_TREES) {
+    reasons.add("insufficient_trees");
+  }
+  if (new Set(slopeCells.map(coordinateKey)).size < MINIMUM_SLOPES) {
+    reasons.add("insufficient_slopes");
+  }
+
+  if (dimensionsValid && patchesValid) {
+    const terrainCounts = countEffectiveTerrain(layout);
+    if (terrainCounts.fairway < MINIMUM_FAIRWAY_POINTS) {
+      reasons.add("insufficient_fairway");
+    }
+    if (terrainCounts.sand < MINIMUM_SAND_POINTS) {
+      reasons.add("insufficient_sand");
+    }
+    if (terrainCounts.water < MINIMUM_WATER_POINTS) {
+      reasons.add("insufficient_water");
+    }
+    if (teeValid && ordinaryTerrainAt(layout, layout.tee) !== "rough") {
+      reasons.add("tee_not_on_rough");
+    }
+    if (
+      holeValid &&
+      (ordinaryTerrainAt(layout, layout.hole) === "water" ||
+        trees.some(
+          (tree) => isCoordinate(tree) && sameCoordinate(tree, layout.hole),
+        ))
+    ) {
+      reasons.add("illegal_hole");
+    }
+  }
+
+  if (dimensionsValid && patchesValid && treesValid && slopeRegionsValid) {
+    const invalidRegion = slopeRegions.some(
+      ({ cells }) =>
+        !hasCanonicalSlopeCellOrder(cells) ||
+        !isConnectedSlopeRegion(cells) ||
+        !hasOccupiedTwoByTwoBlock(cells) ||
+        cells.some((cell) => {
+          const terrain = ordinaryTerrainAt(layout, cell);
+          return terrain === "water" || terrain === "sand";
+        }),
+    );
+    if (invalidRegion) {
+      reasons.add("invalid_slope_region");
+    }
+
+    if (
+      slopeCells.some(
+        (cell) => traceGolfSlopeChain(layout, cell) === null,
+      )
+    ) {
+      reasons.add("invalid_slope_exit");
+    }
+  }
+
+  return [...reasons];
+}
+
+function isConnectedSlopeRegion(cells: readonly GolfCoordinate[]): boolean {
+  if (cells.length === 0) {
+    return false;
+  }
+
+  const visited = new Set([coordinateKey(cells[0])]);
+  const queue = [cells[0]];
+  let cursor = 0;
+  while (cursor < queue.length) {
+    const current = queue[cursor];
+    cursor += 1;
+    for (const cell of cells) {
+      const key = coordinateKey(cell);
+      if (!visited.has(key) && manhattanDistance(current, cell) === 1) {
+        visited.add(key);
+        queue.push(cell);
+      }
+    }
+  }
+  return visited.size === cells.length;
+}
+
+function hasOccupiedTwoByTwoBlock(
+  cells: readonly GolfCoordinate[],
+): boolean {
+  const keys = new Set(cells.map(coordinateKey));
+  return cells.some(({ column, row }) =>
+    [
+      `${column + 1},${row}`,
+      `${column},${row + 1}`,
+      `${column + 1},${row + 1}`,
+    ].every((key) => keys.has(key)),
+  );
+}
+
+function hasCanonicalSlopeCellOrder(
+  cells: readonly GolfCoordinate[],
+): boolean {
+  for (let index = 1; index < cells.length; index += 1) {
+    const previous = cells[index - 1];
+    const current = cells[index];
+    if (
+      previous.row > current.row ||
+      (previous.row === current.row && previous.column >= current.column)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function manhattanDistance(
+  first: GolfCoordinate,
+  second: GolfCoordinate,
+): number {
+  return (
+    Math.abs(first.column - second.column) +
+    Math.abs(first.row - second.row)
+  );
+}
+
 /**
  * Dice Golf can always fall back to a one-space putt, so a putt-connected route
  * is what guarantees the hole is completable in that mode.
@@ -791,7 +1412,7 @@ function timeBudgetExhausted(
 }
 
 function validateIdentity(identity: GolfCourseIdentity): void {
-  if ((identity.generatorVersion as number) !== 1) {
+  if (!isGolfGeneratorVersion(identity.generatorVersion as number)) {
     throw new RangeError(
       `Unsupported Golf generator version ${String(identity.generatorVersion)}.`,
     );

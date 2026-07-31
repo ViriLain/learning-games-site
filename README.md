@@ -5,12 +5,14 @@ printable puzzles:
 
 - **Symbol Grid** — deduce hidden symbol values from row and column sums.
 - **KenKen** — solve arithmetic cages within a Latin-square grid.
-- **Golf** — regenerate seeded courses and play them with Dice Golf or Speed
-  Golf rules.
+- **Golf** — regenerate seeded courses with broad connected slope regions and
+  play them with Dice Golf or Speed Golf rules.
 
 Golf supports Par 3/4/5, 1/3/6/9 holes, dual-mode scorecards, and optional
 shortest-route Speed Golf answer pages. See [`site/README.md`](site/README.md)
 for the full course-code, rule, print, accessibility, and privacy contracts.
+Raw seeds use the current g2 region topology; old g1 course codes still
+reproduce their original point-slope courses.
 
 ## Maintained Sites app
 

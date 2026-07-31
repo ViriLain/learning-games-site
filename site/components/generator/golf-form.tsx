@@ -180,7 +180,10 @@ export function GolfForm({
         <label className="check-field">
           <span>
             <strong>Optional seed/course code</strong>
-            <small>Use a seed for a repeatable course, or paste a complete course code.</small>
+            <small>
+              Use a seed for a new g2 course, or paste a complete course code.
+              Old g1 course codes still reproduce exactly.
+            </small>
           </span>
           <input
             aria-describedby={seedError ? "golf-seed-error" : undefined}

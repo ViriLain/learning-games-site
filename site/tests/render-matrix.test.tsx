@@ -21,6 +21,7 @@ import { generateGolfCourse } from "../lib/puzzles/golf/generate";
 import { parseGolfCourseInput } from "../lib/puzzles/golf/seed";
 import type {
   GolfCourse,
+  GolfCourseIdentity,
   GolfHoleCount,
   GolfPar,
 } from "../lib/puzzles/golf/types";
@@ -62,6 +63,13 @@ const GOLF_RENDER_CASES: readonly GolfRenderCase[] = GOLF_PARS.flatMap((par) =>
     })),
   ),
 );
+
+const G1_COMPATIBILITY_RENDER_CASE = {
+  par: 4,
+  holeCount: 1,
+  includeAnswerKey: true,
+  seed: "g1-p4-h1:matrix-4-1",
+} as const satisfies GolfRenderCase;
 
 /**
  * Grid points tile as one pattern, so the covered lattice is verified through
@@ -227,7 +235,9 @@ function golfTupleKey({
   return `${par}|${holeCount}|${includeAnswerKey}`;
 }
 
-function generateGolfRenderCourse(testCase: GolfRenderCase): GolfCourse {
+function parseGolfRenderIdentity(
+  testCase: GolfRenderCase,
+): GolfCourseIdentity {
   const parsed = parseGolfCourseInput(
     testCase.seed,
     testCase.par,
@@ -237,16 +247,22 @@ function generateGolfRenderCourse(testCase: GolfRenderCase): GolfCourse {
     throw new Error(`Invalid Golf matrix seed: ${parsed.error.code}`);
   }
 
-  const cached = golfCourseCache.get(parsed.value.courseCode);
+  return parsed.value;
+}
+
+function generateGolfRenderCourse(testCase: GolfRenderCase): GolfCourse {
+  const identity = parseGolfRenderIdentity(testCase);
+
+  const cached = golfCourseCache.get(identity.courseCode);
   if (cached !== undefined) {
     return cached;
   }
 
   const course = requireGenerated(
-    generateGolfCourse(parsed.value),
+    generateGolfCourse(identity),
     `Golf Par ${testCase.par}, ${testCase.holeCount} holes`,
   );
-  golfCourseCache.set(parsed.value.courseCode, course);
+  golfCourseCache.set(identity.courseCode, course);
   return course;
 }
 
@@ -260,7 +276,32 @@ function expectGolfIdentity(
   ]);
 }
 
-function renderGolfCase(testCase: GolfRenderCase): void {
+function expectVersionedSlopeTopology(
+  map: Element,
+  generatorVersion: GolfCourseIdentity["generatorVersion"],
+): void {
+  if (generatorVersion === 1) {
+    expect(map.querySelectorAll(".golf-map__slope-layer")).toHaveLength(1);
+    expect(map.querySelectorAll(".golf-map__slope").length).toBeGreaterThan(0);
+    expect(
+      map.querySelectorAll(".golf-map__slope-caret").length,
+    ).toBeGreaterThan(0);
+    expect(map.querySelectorAll('[class*="slope-region"]')).toHaveLength(0);
+    return;
+  }
+
+  expect(map.querySelectorAll(".golf-map__slope-layer")).toHaveLength(0);
+  expect(map.querySelectorAll(".golf-map__slope-region-layer")).toHaveLength(1);
+  expect(
+    map.querySelectorAll(".golf-map__slope-region").length,
+  ).toBeGreaterThan(0);
+}
+
+function renderGolfCase(testCase: GolfRenderCase): {
+  readonly container: HTMLElement;
+  readonly course: GolfCourse;
+} {
+  const expectedIdentity = parseGolfRenderIdentity(testCase);
   const course = generateGolfRenderCourse(testCase);
   const { container } = render(
     <GolfWorksheet
@@ -270,13 +311,7 @@ function renderGolfCase(testCase: GolfRenderCase): void {
     />,
   );
 
-  expect(course).toMatchObject({
-    generatorVersion: 1,
-    par: testCase.par,
-    holeCount: testCase.holeCount,
-    seed: testCase.seed,
-    courseCode: `g1-p${testCase.par}-h${testCase.holeCount}:${testCase.seed}`,
-  });
+  expect(course).toMatchObject(expectedIdentity);
   expect(course.holes).toHaveLength(testCase.holeCount);
   for (const [index, hole] of course.holes.entries()) {
     expect(hole.holeNumber).toBe(index + 1);
@@ -332,6 +367,7 @@ function renderGolfCase(testCase: GolfRenderCase): void {
     );
     expect(maps).toHaveLength(1);
     expectGridLattice(maps[0], testCase.par);
+    expectVersionedSlopeTopology(maps[0], course.generatorVersion);
     expect(course.holes[index].solution).toHaveLength(testCase.par);
   }
   for (const page of answerPages) {
@@ -339,6 +375,7 @@ function renderGolfCase(testCase: GolfRenderCase): void {
     const maps = page.querySelectorAll("svg.golf-map.golf-map--compact");
     expect(maps).toHaveLength(1);
     expectGridLattice(maps[0], testCase.par);
+    expectVersionedSlopeTopology(maps[0], course.generatorVersion);
     expect(maps[0].querySelectorAll(".golf-map__route-segment")).toHaveLength(
       testCase.par,
     );
@@ -346,6 +383,8 @@ function renderGolfCase(testCase: GolfRenderCase): void {
       testCase.par,
     );
   }
+
+  return { container, course };
 }
 
 function renderSymbolGridCase(
@@ -650,12 +689,33 @@ describe("Golf worksheet render matrix", () => {
     expect([...actualKeys].sort()).toEqual([...expectedKeys].sort());
     expect(generationKeys.size).toBe(12);
     expect(new Set(GOLF_RENDER_CASES.map(({ seed }) => seed)).size).toBe(12);
+    expect(
+      GOLF_RENDER_CASES.map(
+        (testCase) => parseGolfRenderIdentity(testCase).generatorVersion,
+      ),
+    ).toEqual(Array.from({ length: 24 }, () => 2));
   });
 
   it.each(GOLF_RENDER_CASES)(
     "Par $par holes $holeCount answers $includeAnswerKey",
     (testCase) => {
       renderGolfCase(testCase);
+    },
+    10_000,
+  );
+
+  it(
+    "renders one explicit g1 course with the legacy point-slope topology",
+    () => {
+      const { course } = renderGolfCase(G1_COMPATIBILITY_RENDER_CASE);
+
+      expect(course).toMatchObject({
+        generatorVersion: 1,
+        par: 4,
+        holeCount: 1,
+        seed: "matrix-4-1",
+        courseCode: "g1-p4-h1:matrix-4-1",
+      });
     },
     10_000,
   );

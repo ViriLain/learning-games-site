@@ -68,14 +68,15 @@ describe("catastrophic puzzle generation timeouts", () => {
   for (const par of [3, 4, 5] as const) {
     for (const holeCount of [1, 9] as const) {
       it(
-        `generates a ${holeCount}-hole Par ${par} Golf course`,
+        `generates a ${holeCount}-hole Par ${par} current Golf course`,
         () => {
+          const seed = golfTimeoutSeed(2, par, holeCount);
           const identity: GolfCourseIdentity = {
-            generatorVersion: 1,
+            generatorVersion: 2,
             par,
             holeCount,
-            seed: golfTimeoutSeed(par, holeCount),
-            courseCode: `g1-p${par}-h${holeCount}:${golfTimeoutSeed(par, holeCount)}`,
+            seed,
+            courseCode: `g2-p${par}-h${holeCount}:${seed}`,
           };
           const result = generateGolfCourse(identity);
 
@@ -88,8 +89,29 @@ describe("catastrophic puzzle generation timeouts", () => {
       );
     }
   }
+
+  it(
+    "keeps the frozen g1 Golf generator inside the catastrophic timeout",
+    () => {
+      const seed = golfTimeoutSeed(1, 3, 1);
+      const result = generateGolfCourse({
+        generatorVersion: 1,
+        par: 3,
+        holeCount: 1,
+        seed,
+        courseCode: `g1-p3-h1:${seed}`,
+      });
+
+      expect(result.ok).toBe(true);
+    },
+    GOLF_CATASTROPHIC_TIMEOUT_MS,
+  );
 });
 
-function golfTimeoutSeed(par: GolfPar, holeCount: 1 | 9): string {
-  return `timeout-par-${par}-holes-${holeCount}`;
+function golfTimeoutSeed(
+  generatorVersion: 1 | 2,
+  par: GolfPar,
+  holeCount: 1 | 9,
+): string {
+  return `timeout-g${generatorVersion}-par-${par}-holes-${holeCount}`;
 }

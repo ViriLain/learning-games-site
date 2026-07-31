@@ -26,16 +26,43 @@ import type {
 } from "../../lib/puzzles/golf/types";
 
 const IDENTITY = {
-  generatorVersion: 1,
+  generatorVersion: 2,
   par: 4,
   holeCount: 1,
   seed: "family-night",
-  courseCode: "g1-p4-h1:family-night",
+  courseCode: "g2-p4-h1:family-night",
 } as const satisfies GolfCourseIdentity;
+
+const G2_FIXTURE_SLOPE_REGIONS = [
+  {
+    direction: "E",
+    cells: [
+      { column: 1, row: 0 },
+      { column: 1, row: 1 },
+      { column: 1, row: 2 },
+      { column: 2, row: 0 },
+      { column: 2, row: 1 },
+      { column: 2, row: 2 },
+    ],
+  },
+  {
+    direction: "W",
+    cells: [
+      { column: 4, row: 0 },
+      { column: 4, row: 1 },
+      { column: 4, row: 2 },
+      { column: 5, row: 0 },
+      { column: 5, row: 1 },
+      { column: 5, row: 2 },
+    ],
+  },
+] as const;
 
 function fixtureHole(
   holeNumber: number,
   par: GolfPar = IDENTITY.par,
+  generatorVersion: GolfCourseIdentity["generatorVersion"] =
+    IDENTITY.generatorVersion,
 ): GolfHole {
   const holeColumn = 3 * par - 2;
   const solution: GolfStroke[] = Array.from(
@@ -62,6 +89,11 @@ function fixtureHole(
     completesHole: true,
   });
 
+  const versionedSlopes =
+    generatorVersion === 1
+      ? { slopes: [] as const }
+      : { slopeRegions: G2_FIXTURE_SLOPE_REGIONS };
+
   return {
     width: holeColumn + 1,
     height: 3,
@@ -69,7 +101,7 @@ function fixtureHole(
     hole: { column: holeColumn, row: 1 },
     terrainPatches: [],
     trees: [],
-    slopes: [],
+    ...versionedSlopes,
     par,
     holeNumber,
     solution,
@@ -91,7 +123,7 @@ function fixtureCourse(
   return {
     ...identity,
     holes: Array.from({ length: identity.holeCount }, (_, index) =>
-      fixtureHole(index + 1, identity.par),
+      fixtureHole(index + 1, identity.par, identity.generatorVersion),
     ),
   };
 }
@@ -121,7 +153,9 @@ describe("Golf route", () => {
 
     expect(golfMetadata).toMatchObject({
       title: "Golf Puzzle Generator | Puzzle Worksheets",
-      description: expect.stringMatching(/generate.*golf.*printable/i),
+      description: expect.stringMatching(
+        /generate.*printable.*golf.*broad slope regions/i,
+      ),
     });
     expect(
       screen.getByRole("link", { name: /all puzzle types/i }),
@@ -284,14 +318,14 @@ describe("Golf generator flow", () => {
     });
     expect(
       withinWorksheetHeading(firstHeading).getByText(
-        "g1-p4-h1:golf-11111111",
+        "g2-p4-h1:golf-11111111",
       ),
     ).toBeInTheDocument();
     expect(document.getElementById("golf-seed-input")).toHaveValue("");
 
     await user.click(screen.getByRole("button", { name: "New worksheet" }));
     expect(
-      screen.queryByText("g1-p4-h1:golf-11111111"),
+      screen.queryByText("g2-p4-h1:golf-11111111"),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Generate worksheet" }));
 
@@ -301,17 +335,17 @@ describe("Golf generator flow", () => {
     });
     expect(
       withinWorksheetHeading(secondHeading).getByText(
-        "g1-p4-h1:golf-22222222",
+        "g2-p4-h1:golf-22222222",
       ),
     ).toBeInTheDocument();
     expect(createSeed).toHaveBeenCalledTimes(2);
     expect(generateCourse.mock.calls.map(([identity]) => identity.courseCode))
       .toEqual([
-        "g1-p4-h1:golf-11111111",
-        "g1-p4-h1:golf-22222222",
+        "g2-p4-h1:golf-11111111",
+        "g2-p4-h1:golf-22222222",
       ]);
     expect(
-      screen.queryByText("g1-p4-h1:golf-11111111"),
+      screen.queryByText("g2-p4-h1:golf-11111111"),
     ).not.toBeInTheDocument();
   });
 
@@ -388,7 +422,8 @@ describe("Golf generator flow", () => {
     expect(generateCourse).toHaveBeenCalledTimes(2);
     expect(generateCourse.mock.calls[1][0]).toMatchObject({
       seed: "golf-after-adjustment",
-      courseCode: "g1-p5-h3:golf-after-adjustment",
+      courseCode: "g2-p5-h3:golf-after-adjustment",
+      generatorVersion: 2,
     });
   });
 

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { GolfCourse } from "../../lib/puzzles/golf/types";
 import {
   GolfHoleSymbol,
+  GolfSlopeRegionLegendSymbol,
   GolfSlopeSymbol,
   GolfTeeSymbol,
   GolfTerrainSwatch,
@@ -13,7 +14,7 @@ import {
 interface GolfRulesProps {
   readonly course: Pick<
     GolfCourse,
-    "par" | "holeCount" | "seed" | "courseCode"
+    "generatorVersion" | "par" | "holeCount" | "seed" | "courseCode"
   >;
 }
 
@@ -30,6 +31,7 @@ export function GolfRules({ course }: GolfRulesProps) {
   const diceRulesTitleId = `${baseId}-dice-title`;
   const speedRulesTitleId = `${baseId}-speed-title`;
   const holeLabel = course.holeCount === 1 ? "hole" : "holes";
+  const usesSlopeRegions = course.generatorVersion === 2;
 
   return (
     <section
@@ -91,15 +93,37 @@ export function GolfRules({ course }: GolfRulesProps) {
             Landing exactly on the hole or exactly one space beyond it completes
             the hole. Farther overshoots do not.
           </li>
-          <li>
-            Land on a slope and roll one extra space in the caret direction as
-            part of the same stroke.
-          </li>
-          <li>
-            A forced roll off the board or onto water, a tree, or another slope
-            makes the whole stroke illegal. It never chains through another
-            slope.
-          </li>
+          {usesSlopeRegions ? (
+            <>
+              <li>
+                Every tinted grid dot is active. A slope region&rsquo;s one arrow
+                applies to every tinted dot in that region.
+              </li>
+              <li>
+                Land on a tinted dot and roll one extra space in its
+                region&rsquo;s arrow direction as part of the same stroke. If that
+                forced landing is another tinted dot, follow its region&rsquo;s
+                arrow, chaining at most 3 forced spaces.
+              </li>
+              <li>
+                A forced roll stops on flat, untinted ground or sand. Entering
+                the hole completes the hole. Generated slope paths never run
+                off the board or enter water or trees.
+              </li>
+            </>
+          ) : (
+            <>
+              <li>
+                Land on a slope and roll one extra space in the caret direction
+                as part of the same stroke.
+              </li>
+              <li>
+                A forced roll off the board or onto water, a tree, or another
+                slope makes the whole stroke illegal. It never chains through
+                another slope.
+              </li>
+            </>
+          )}
         </ul>
       </section>
 
@@ -190,16 +214,30 @@ export function GolfRules({ course }: GolfRulesProps) {
           />
         </GolfLegendItem>
         <GolfLegendItem
-          description="Forces one extra space in the caret direction."
-          label="Slope"
+          description={
+            usesSlopeRegions
+              ? "Every tinted dot is active; the one arrow applies to the full region."
+              : "Forces one extra space in the caret direction."
+          }
+          label={usesSlopeRegions ? "Slope region" : "Slope"}
         >
-          <GolfSlopeSymbol
-            direction="N"
-            rotation={0}
-            size={6}
-            x={24}
-            y={18}
-          />
+          {usesSlopeRegions ? (
+            <GolfSlopeRegionLegendSymbol
+              direction="N"
+              rotation={0}
+              size={6}
+              x={24}
+              y={18}
+            />
+          ) : (
+            <GolfSlopeSymbol
+              direction="N"
+              rotation={0}
+              size={6}
+              x={24}
+              y={18}
+            />
+          )}
         </GolfLegendItem>
         <GolfLegendItem
           description="Subtracts one space from a Dice normal hit and shortens a Speed iron."

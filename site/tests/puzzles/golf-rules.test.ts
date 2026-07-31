@@ -9,9 +9,10 @@ import {
 import type {
   GolfCoordinate,
   GolfDiceStroke,
-  GolfHoleLayout,
   GolfStroke,
   GolfTerrainPatch,
+  GolfVersionOneHoleLayout,
+  GolfVersionTwoHoleLayout,
 } from "../../lib/puzzles/golf/types";
 
 const directionDeltas = {
@@ -74,8 +75,8 @@ void invalidDicePutterStroke;
 void invalidDicePutterModifier;
 
 function layout(
-  overrides: Partial<GolfHoleLayout> = {},
-): GolfHoleLayout {
+  overrides: Partial<GolfVersionOneHoleLayout> = {},
+): GolfVersionOneHoleLayout {
   return {
     width: 25,
     height: 25,
@@ -84,6 +85,22 @@ function layout(
     terrainPatches: [],
     trees: [],
     slopes: [],
+    par: 4,
+    ...overrides,
+  };
+}
+
+function chainedLayout(
+  overrides: Partial<GolfVersionTwoHoleLayout> = {},
+): GolfVersionTwoHoleLayout {
+  return {
+    width: 25,
+    height: 25,
+    tee: { column: 1, row: 1 },
+    hole: { column: 23, row: 23 },
+    terrainPatches: [],
+    trees: [],
+    slopeRegions: [],
     par: 4,
     ...overrides,
   };
@@ -546,6 +563,7 @@ describe("shared golf movement rules", () => {
       overshoot: false,
       completesHole: false,
     });
+    expect(stroke).not.toHaveProperty("slopeRolls");
   });
 
   it("rolls one tile in the caret direction after directly landing on a slope", () => {
@@ -571,6 +589,35 @@ describe("shared golf movement rules", () => {
       overshoot: false,
       completesHole: false,
     });
+  });
+
+  it("does not trigger g2 slope regions that a normal stroke only crosses", () => {
+    const from = { column: 10, row: 10 };
+    const golfLayout = chainedLayout({
+      tee: from,
+      slopeRegions: [
+        {
+          cells: [
+            { column: 11, row: 10 },
+            { column: 12, row: 10 },
+          ],
+          direction: "N",
+        },
+      ],
+    });
+
+    const stroke = speedStroke(
+      enumerateSpeedGolfStrokes(golfLayout, from),
+      "iron",
+      "E",
+    );
+
+    expect(stroke).toMatchObject({
+      requestedLanding: { column: 13, row: 10 },
+      resolvedLanding: { column: 13, row: 10 },
+      slopeRoll: null,
+    });
+    expect(stroke).not.toHaveProperty("slopeRolls");
   });
 
   it("completes when a slope's forced step enters the hole", () => {
@@ -634,6 +681,194 @@ describe("shared golf movement rules", () => {
       slopes: [
         { position: { column: 11, row: 10 }, direction: "N" },
         { position: { column: 11, row: 11 }, direction: "E" },
+      ],
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, from),
+        "putter",
+        "E",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("chains through at most three g2 slope cells, including a direction change", () => {
+    const from = { column: 10, row: 10 };
+    const golfLayout = chainedLayout({
+      slopeRegions: [
+        { cells: [{ column: 11, row: 10 }], direction: "N" },
+        {
+          cells: [
+            { column: 11, row: 11 },
+            { column: 12, row: 11 },
+          ],
+          direction: "E",
+        },
+      ],
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, from),
+        "putter",
+        "E",
+      ),
+    ).toMatchObject({
+      requestedLanding: { column: 11, row: 10 },
+      resolvedLanding: { column: 13, row: 11 },
+      slopeRoll: "N",
+      slopeRolls: ["N", "E", "E"],
+      overshoot: false,
+      completesHole: false,
+    });
+  });
+
+  it.each(["off-board", "water", "tree"] as const)(
+    "rejects a chained g2 slope flow whose terminal step enters %s",
+    (blockedBy) => {
+      const from =
+        blockedBy === "off-board"
+          ? { column: 9, row: 9 }
+          : { column: 10, row: 10 };
+      const slopeRegions =
+        blockedBy === "off-board"
+          ? [
+              {
+                cells: [
+                  { column: 10, row: 9 },
+                  { column: 11, row: 9 },
+                ],
+                direction: "E" as const,
+              },
+            ]
+          : [
+              {
+                cells: [{ column: 11, row: 10 }],
+                direction: "NE" as const,
+              },
+              {
+                cells: [{ column: 12, row: 11 }],
+                direction: "NE" as const,
+              },
+            ];
+      const blockedLanding = { column: 13, row: 12 };
+      const golfLayout = chainedLayout({
+        width: blockedBy === "off-board" ? 12 : 25,
+        terrainPatches:
+          blockedBy === "water" ? [patch("water", blockedLanding)] : [],
+        trees: blockedBy === "tree" ? [blockedLanding] : [],
+        slopeRegions,
+      });
+
+      expect(
+        speedStroke(
+          enumerateSpeedGolfStrokes(golfLayout, from),
+          "putter",
+          "E",
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it("stops a g2 slope chain as soon as it enters sand", () => {
+    const from = { column: 10, row: 10 };
+    const sand = {
+      terrain: "sand" as const,
+      center: { column: 12, row: 12 },
+      radiusColumns: 1,
+      radiusRows: 1,
+    };
+    const golfLayout = chainedLayout({
+      terrainPatches: [sand],
+      slopeRegions: [
+        { cells: [{ column: 11, row: 10 }], direction: "NE" },
+      ],
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, from),
+        "putter",
+        "E",
+      ),
+    ).toMatchObject({
+      resolvedLanding: { column: 12, row: 11 },
+      slopeRoll: "NE",
+      slopeRolls: ["NE"],
+      completesHole: false,
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, { column: 12, row: 11 }),
+        "iron",
+        "E",
+      ),
+    ).toMatchObject({ requestedDistance: 2 });
+    expect(
+      diceStroke(
+        enumerateDiceGolfStrokes(
+          golfLayout,
+          { column: 12, row: 11 },
+          { kind: "roll", dieRoll: 3 },
+        ),
+        "die",
+        "E",
+      ),
+    ).toMatchObject({ requestedDistance: 2, terrainModifier: -1 });
+  });
+
+  it("completes when a chained g2 slope step reaches the hole", () => {
+    const from = { column: 10, row: 10 };
+    const golfLayout = chainedLayout({
+      hole: { column: 12, row: 11 },
+      slopeRegions: [
+        { cells: [{ column: 11, row: 10 }], direction: "N" },
+        { cells: [{ column: 11, row: 11 }], direction: "E" },
+      ],
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, from),
+        "putter",
+        "E",
+      ),
+    ).toMatchObject({
+      resolvedLanding: golfLayout.hole,
+      slopeRoll: "N",
+      slopeRolls: ["N", "E"],
+      completesHole: true,
+    });
+  });
+
+  it("rejects a malformed g2 chain that would require a fourth forced step", () => {
+    const from = { column: 10, row: 10 };
+    const golfLayout = chainedLayout({
+      slopeRegions: [
+        {
+          cells: [11, 12, 13, 14].map((column) => ({ column, row: 10 })),
+          direction: "E",
+        },
+      ],
+    });
+
+    expect(
+      speedStroke(
+        enumerateSpeedGolfStrokes(golfLayout, from),
+        "putter",
+        "E",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("rejects a cyclic g2 chain instead of looping", () => {
+    const from = { column: 10, row: 10 };
+    const golfLayout = chainedLayout({
+      slopeRegions: [
+        { cells: [{ column: 11, row: 10 }], direction: "E" },
+        { cells: [{ column: 12, row: 10 }], direction: "W" },
       ],
     });
 

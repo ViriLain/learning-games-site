@@ -167,6 +167,20 @@ export function slopeAt(
   coordinate: GolfCoordinate,
 ): GolfSlope | undefined {
   assertCoordinate(coordinate);
+
+  if (layout.slopeRegions !== undefined) {
+    for (const region of layout.slopeRegions) {
+      const cell = region.cells.find((candidate) => {
+        assertCoordinate(candidate);
+        return coordinatesMatch(candidate, coordinate);
+      });
+      if (cell !== undefined) {
+        return { position: cell, direction: region.direction };
+      }
+    }
+    return undefined;
+  }
+
   return layout.slopes.find((slope) => {
     assertCoordinate(slope.position);
     return coordinatesMatch(slope.position, coordinate);

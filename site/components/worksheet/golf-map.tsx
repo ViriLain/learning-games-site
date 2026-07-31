@@ -2,6 +2,7 @@ import { useId, useMemo } from "react";
 
 import {
   buildGolfHolePresentation,
+  GOLF_GRID_MARGIN,
   GOLF_GRID_PATTERN_OFFSET,
   GOLF_GRID_STEP,
 } from "../../lib/presentation/golf";
@@ -41,6 +42,15 @@ interface GolfSymbolProps {
 interface GolfSlopeSymbolProps extends GolfSymbolProps {
   readonly direction: GolfDirection;
   readonly rotation: number;
+}
+
+interface GolfSlopeRegionLegendSymbolProps extends GolfSlopeSymbolProps {
+  readonly width?: number;
+  readonly height?: number;
+}
+
+interface GolfSlopeRegionArrowSymbolProps extends GolfSlopeSymbolProps {
+  readonly coordinateLabel?: string;
 }
 
 const GOLF_TERRAINS = ["rough", "fairway", "sand", "water"] as const;
@@ -93,6 +103,16 @@ export function GolfMap({
             fill="currentColor"
           />
         </pattern>
+        {presentation.slopeRegions === undefined ? null : (
+          <clipPath id={`${baseId}-slope-region-clip`}>
+            <rect
+              x={GOLF_GRID_MARGIN - GOLF_GRID_STEP / 2}
+              y={GOLF_GRID_MARGIN - GOLF_GRID_STEP / 2}
+              width={presentation.width * GOLF_GRID_STEP}
+              height={presentation.height * GOLF_GRID_STEP}
+            />
+          </clipPath>
+        )}
       </defs>
 
       <g className="golf-map__paper-layer">
@@ -147,6 +167,34 @@ export function GolfMap({
         ))}
       </g>
 
+      {presentation.slopeRegions === undefined ? null : (
+        <g
+          className="golf-map__slope-region-layer"
+          clipPath={`url(#${baseId}-slope-region-clip)`}
+        >
+          {presentation.slopeRegions.map((region) => (
+            <g
+              className="golf-map__slope-region"
+              data-active-cells={region.cells
+                .map((cell) => cell.coordinateLabel)
+                .join(" ")}
+              data-direction={region.direction}
+              key={region.key}
+            >
+              <path
+                className="golf-map__slope-region-mask"
+                d={region.maskPath}
+                data-cell-count={region.cells.length}
+              />
+              <path
+                className="golf-map__slope-region-perimeter"
+                d={region.perimeterPath}
+              />
+            </g>
+          ))}
+        </g>
+      )}
+
       <g className="golf-map__grid-layer">
         <rect
           className="golf-map__grid-dots"
@@ -185,18 +233,34 @@ export function GolfMap({
         ))}
       </g>
 
-      <g className="golf-map__slope-layer">
-        {presentation.slopes.map((slope) => (
-          <GolfSlopeSymbol
-            key={slope.key}
-            x={slope.x}
-            y={slope.y}
-            size={presentation.markerSizes.slope}
-            direction={slope.direction}
-            rotation={slope.rotation}
-          />
-        ))}
-      </g>
+      {presentation.slopeRegions === undefined ? (
+        <g className="golf-map__slope-layer">
+          {presentation.slopes.map((slope) => (
+            <GolfSlopeSymbol
+              key={slope.key}
+              x={slope.x}
+              y={slope.y}
+              size={presentation.markerSizes.slope}
+              direction={slope.direction}
+              rotation={slope.rotation}
+            />
+          ))}
+        </g>
+      ) : (
+        <g className="golf-map__slope-region-arrow-layer">
+          {presentation.slopeRegions.map((region) => (
+            <GolfSlopeRegionArrowSymbol
+              coordinateLabel={region.arrow.coordinateLabel}
+              direction={region.direction}
+              key={`${region.key}-arrow`}
+              rotation={region.rotation}
+              size={presentation.markerSizes.slope}
+              x={region.arrow.x}
+              y={region.arrow.y}
+            />
+          ))}
+        </g>
+      )}
 
       <g className="golf-map__marker-layer">
         <GolfTeeSymbol
@@ -396,6 +460,74 @@ export function GolfSlopeSymbol({
         strokeLinejoin="round"
         paintOrder="stroke fill"
         transform={`translate(${x} ${y}) rotate(${rotation})`}
+      />
+    </g>
+  );
+}
+
+export function GolfSlopeRegionArrowSymbol({
+  x,
+  y,
+  size,
+  direction,
+  rotation,
+  coordinateLabel,
+}: GolfSlopeRegionArrowSymbolProps) {
+  const arrowPath = `M 0 ${size * 0.8} V ${-size} M ${-size * 0.62} ${
+    -size * 0.32
+  } L 0 ${-size} L ${size * 0.62} ${-size * 0.32}`;
+
+  return (
+    <g
+      className="golf-map__slope-region-arrow"
+      data-arrow-cell={coordinateLabel ?? `${x},${y}`}
+      data-direction={direction}
+      data-marker-size={size}
+      transform={`translate(${x} ${y}) rotate(${rotation})`}
+    >
+      <path
+        className="golf-map__slope-region-arrow-halo"
+        d={arrowPath}
+      />
+      <path
+        className="golf-map__slope-region-arrow-ink"
+        d={arrowPath}
+      />
+    </g>
+  );
+}
+
+export function GolfSlopeRegionLegendSymbol({
+  x,
+  y,
+  size,
+  direction,
+  rotation,
+  width = 36,
+  height = 24,
+}: GolfSlopeRegionLegendSymbolProps) {
+  return (
+    <g className="golf-map__slope-region golf-map__slope-region--legend">
+      <rect
+        className="golf-map__slope-region-mask"
+        height={height}
+        width={width}
+        x={x - width / 2}
+        y={y - height / 2}
+      />
+      <rect
+        className="golf-map__slope-region-perimeter"
+        height={height}
+        width={width}
+        x={x - width / 2}
+        y={y - height / 2}
+      />
+      <GolfSlopeRegionArrowSymbol
+        direction={direction}
+        rotation={rotation}
+        size={size}
+        x={x}
+        y={y}
       />
     </g>
   );
