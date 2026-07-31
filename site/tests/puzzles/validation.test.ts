@@ -324,6 +324,25 @@ describe("validateGolfSelection", () => {
     });
   });
 
+  it("reports an obvious malformed course code without blaming selected settings", () => {
+    expect(
+      validateGolfSelection({
+        par: 2,
+        holeCount: 2,
+        seed: "G1-Pfour-H6:family-night",
+      }),
+    ).toEqual({
+      ok: false,
+      error: [
+        {
+          field: "seed",
+          message:
+            "That looks like a course code but is not one. Use the form g1-p4-h6:your-seed, or enter plain seed text.",
+        },
+      ],
+    });
+  });
+
   it("recognizes complete course codes whose embedded seed normalizes", () => {
     expect(
       validateGolfSelection({

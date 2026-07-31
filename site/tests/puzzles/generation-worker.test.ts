@@ -9,7 +9,6 @@ import {
 import {
   executeGenerationRequest,
   type GenerationWorkerRequest,
-  type GenerationWorkerResponse,
 } from "../../lib/puzzles/worker/protocol";
 
 function workerError(message: string): ErrorEvent {
@@ -18,8 +17,7 @@ function workerError(message: string): ErrorEvent {
 
 class LoopbackWorker implements GenerationWorkerTransport {
   onerror: ((event: ErrorEvent) => void) | null = null;
-  onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null =
-    null;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
   onmessageerror: ((event: MessageEvent) => void) | null = null;
   readonly posted: GenerationWorkerRequest[] = [];
   readonly terminate = vi.fn();
@@ -38,8 +36,7 @@ class LoopbackWorker implements GenerationWorkerTransport {
 
 class ManualWorker implements GenerationWorkerTransport {
   onerror: ((event: ErrorEvent) => void) | null = null;
-  onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null =
-    null;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
   onmessageerror: ((event: MessageEvent) => void) | null = null;
   readonly posted: GenerationWorkerRequest[] = [];
   readonly terminate = vi.fn();
@@ -211,6 +208,25 @@ describe("puzzle generation Worker boundary", () => {
     );
     client.dispose();
   });
+
+  it.each([null, "not a response", { id: 1, type: "result" }])(
+    "closes immediately when the Worker returns malformed data %#",
+    async (data) => {
+      const worker = new ManualWorker();
+      const client = createGenerationWorkerClient(() => worker);
+      const pending = client.generate(EASY_SYMBOL_GRID_REQUEST);
+
+      worker.onmessage?.(new MessageEvent("message", { data }));
+
+      await expect(pending).rejects.toThrow(
+        "Generation Worker returned invalid data.",
+      );
+      expect(worker.terminate).toHaveBeenCalledTimes(1);
+      await expect(client.generate(EASY_SYMBOL_GRID_REQUEST)).rejects.toThrow(
+        "Generation Worker returned invalid data.",
+      );
+    },
+  );
 
   it("rejects pending and future work after a fatal Worker error", async () => {
     const worker = new ManualWorker();

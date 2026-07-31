@@ -6,7 +6,7 @@ import type {
 
 export interface GenerationWorkerTransport {
   onerror: ((event: ErrorEvent) => void) | null;
-  onmessage: ((event: MessageEvent<GenerationWorkerResponse>) => void) | null;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null;
   onmessageerror: ((event: MessageEvent) => void) | null;
   postMessage(message: GenerationWorkerRequest): void;
   terminate(): void;
@@ -62,6 +62,11 @@ export function createGenerationWorkerClient(
   };
 
   worker.onmessage = ({ data }) => {
+    if (!isGenerationWorkerResponse(data)) {
+      close(new Error("Generation Worker returned invalid data."));
+      return;
+    }
+
     const request = pending.get(data.id);
     if (!request) {
       return;
@@ -129,4 +134,38 @@ export function createGenerationWorkerClient(
       close(new Error("Puzzle generation Worker client was disposed."));
     },
   };
+}
+
+function isGenerationWorkerResponse(
+  value: unknown,
+): value is GenerationWorkerResponse {
+  if (value === null || typeof value !== "object") {
+    return false;
+  }
+
+  const response = value as Partial<GenerationWorkerResponse>;
+  if (!Number.isSafeInteger(response.id) || (response.id ?? 0) < 1) {
+    return false;
+  }
+
+  if (response.type === "error") {
+    return typeof response.message === "string";
+  }
+
+  if (
+    response.type !== "result" ||
+    (response.puzzleType !== "symbol-grid" &&
+      response.puzzleType !== "kenken" &&
+      response.puzzleType !== "golf")
+  ) {
+    return false;
+  }
+
+  const result = response.result;
+  return (
+    result !== null &&
+    typeof result === "object" &&
+    typeof result.ok === "boolean" &&
+    (result.ok ? "value" in result : "error" in result)
+  );
 }

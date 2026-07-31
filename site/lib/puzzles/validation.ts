@@ -1,7 +1,7 @@
 import type { Result } from "./result";
 import {
   buildGolfCourseIdentity,
-  isCompleteCourseCode,
+  looksLikeGolfCourseCode,
   parseGolfCourseInput,
 } from "./golf/seed";
 import type {
@@ -328,9 +328,10 @@ export function validateGolfSelection(
   const seed =
     typeof selection.seed === "string" ? selection.seed : undefined;
 
-  // A complete course code carries its own par and hole count, so the selected
-  // ones are irrelevant and must not be validated.
-  if (seed !== undefined && isCompleteCourseCode(seed)) {
+  // A course-code-shaped input carries (or tried to carry) its own par and hole
+  // count, so selected settings are irrelevant. Route malformed transcriptions
+  // to the code error without adding unrelated form-field errors.
+  if (seed !== undefined && looksLikeGolfCourseCode(seed)) {
     const parsed = parseGolfCourseInput(seed, 3, 1);
     return parsed.ok
       ? { ok: true, value: parsed.value }

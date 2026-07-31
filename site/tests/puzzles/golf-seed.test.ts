@@ -71,7 +71,14 @@ describe("parseGolfCourseInput", () => {
     });
   });
 
-  it.each(["g1-p2-h6:x", "g1-p4-h2:x", "g0-p4-h6:x"])(
+  it.each([
+    "g1-p2-h6:x",
+    "g1-p4-h2:x",
+    "g0-p4-h6:x",
+    "G1-P4-H6:x",
+    "g1-pfour-h6:x",
+    "g1-p4-hsix:x",
+  ])(
     "reports invalid course-code metadata in %s instead of reusing it as seed text",
     (input) => {
       // Reusing it as seed text built an unrelated course under the currently

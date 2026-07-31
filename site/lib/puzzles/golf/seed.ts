@@ -27,7 +27,7 @@ const COMPLETE_COURSE_CODE = /^g([1-9]\d*)-p([345])-h([1369]):(.*)$/u;
  * generator rejects. A transcription slip such as `g1-p4-h2:class` must be
  * reported as a bad code, not quietly reused as ordinary seed text.
  */
-const COURSE_CODE_NAMESPACE = /^g\d+-p\d+-h\d+:/u;
+const COURSE_CODE_NAMESPACE = /^g\d+-p[^:\s-]*-h[^:\s-]*:/iu;
 
 /** Runs of any Unicode space separator, including the non-breaking space. */
 const SPACE_RUN = /\p{Zs}+/gu;
@@ -49,7 +49,7 @@ export function normalizeGolfSeed(value: string): string {
  * hole count replace the selected ones, and to route a malformed code to the
  * course-code error rather than the seed-text error.
  */
-export function isCompleteCourseCode(value: string): boolean {
+export function looksLikeGolfCourseCode(value: string): boolean {
   return COURSE_CODE_NAMESPACE.test(normalizeGolfSeed(value));
 }
 

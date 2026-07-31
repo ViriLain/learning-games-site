@@ -821,7 +821,7 @@ function validateIdentity(identity: GolfCourseIdentity): void {
   );
   if (!parsedIdentity.ok || parsedIdentity.value.seed !== identity.seed) {
     throw new RangeError(
-      "Golf seed must be valid, trimmed, and NFC-normalized.",
+      "Golf seed must be valid and canonically normalized.",
     );
   }
 }

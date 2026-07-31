@@ -72,13 +72,15 @@ algorithm changes that alter course output must use a new generator version
 and retain versioned dispatch for `g1`. Existing `g1` course codes must never
 silently change meaning.
 
-Seeds are trimmed and NFC-normalized. They preserve case and internal spaces,
-must contain no control characters, and are limited to 64 Unicode code points.
+Seeds are NFC-normalized and trimmed. Case and visible internal spaces are
+preserved, but each run of Unicode space separators collapses to one plain
+space so a code read from paper cannot hide a different hash. Seeds must contain
+no control characters and are limited to 64 Unicode code points.
 
 A course code whose generator version is not 1 is reported as an unsupported
-version rather than silently falling back to the current generator, and a value
-that carries a complete code prefix but is otherwise malformed is reported as a
-bad code rather than as bad seed text.
+version rather than silently falling back to the current generator. A value
+shaped like a course code but carrying malformed metadata is reported as a bad
+code rather than as seed text.
 
 ### When generation fails
 

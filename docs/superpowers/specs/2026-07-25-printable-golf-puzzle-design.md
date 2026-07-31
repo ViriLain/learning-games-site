@@ -91,7 +91,8 @@ The form accepts an optional seed or complete course code with these rules:
 
 - Trim leading and trailing whitespace.
 - Normalize Unicode to NFC.
-- Preserve case and internal spaces.
+- Preserve case and visible internal spaces, but collapse each run of Unicode
+  space separators to one plain space so printed codes remain authoritative.
 - Reject control characters, line breaks, and values longer than 64 Unicode
   code points.
 - If blank, create `golf-` followed by eight lowercase hexadecimal characters
